@@ -7,6 +7,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { suggestColors } from "@/ai/flows/suggest-colors-flow";
 import { suggestContent } from "@/ai/flows/suggest-content-flow";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,7 +53,7 @@ export function QRCodeGenerator() {
   const [size, setSize] = React.useState(256);
   const [fgColor, setFgColor] = React.useState("#0d2447");
   const [bgColor, setBgColor] = React.useState("#f2f8ff");
-  
+
   const [generatedContent, setGeneratedContent] = React.useState("https://firebase.google.com/");
   const [showQr, setShowQr] = React.useState(true);
 
@@ -60,6 +61,11 @@ export function QRCodeGenerator() {
   const [aiPrompt, setAiPrompt] = React.useState("");
   const [aiSuggestion, setAiSuggestion] = React.useState("");
   const [isSuggesting, setIsSuggesting] = React.useState(false);
+
+  const [isColorAiDialogOpen, setIsColorAiDialogOpen] = React.useState(false);
+  const [colorAiPrompt, setColorAiPrompt] = React.useState("");
+  const [aiSuggestedColors, setAiSuggestedColors] = React.useState<{fgColor: string; bgColor: string} | null>(null);
+  const [isSuggestingColors, setIsSuggestingColors] = React.useState(false);
 
   const form = useForm<z.infer<typeof qrFormSchema>>({
     resolver: zodResolver(qrFormSchema),
@@ -109,6 +115,41 @@ export function QRCodeGenerator() {
       setAiSuggestion("");
     }
   }, [isAiDialogOpen]);
+  
+  const handleColorAiSuggest = async () => {
+    if (!colorAiPrompt) return;
+    setIsSuggestingColors(true);
+    setAiSuggestedColors(null);
+    try {
+      const suggestion = await suggestColors({ prompt: colorAiPrompt });
+      setAiSuggestedColors(suggestion);
+    } catch (error) {
+      console.error("AI color suggestion failed:", error);
+      toast({
+        variant: "destructive",
+        title: "AI Suggestion Failed",
+        description: "Could not get colors. Please try a different prompt.",
+      });
+    } finally {
+      setIsSuggestingColors(false);
+    }
+  };
+
+  const handleUseSuggestedColors = () => {
+    if (aiSuggestedColors) {
+      setFgColor(aiSuggestedColors.fgColor);
+      setBgColor(aiSuggestedColors.bgColor);
+    }
+    setIsColorAiDialogOpen(false);
+  };
+
+  React.useEffect(() => {
+    if (!isColorAiDialogOpen) {
+      setColorAiPrompt("");
+      setAiSuggestedColors(null);
+    }
+  }, [isColorAiDialogOpen]);
+
 
   const handleDownload = React.useCallback(() => {
     const canvas = qrCodeRef.current?.querySelector("canvas");
@@ -188,7 +229,7 @@ export function QRCodeGenerator() {
                       <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
                         <DialogTrigger asChild>
                           <Button variant="ghost" size="sm" className="text-sm">
-                            <Wand2 className="mr-2 h-4 w-4" />
+                            <Wand2 />
                             Suggest with AI
                           </Button>
                         </DialogTrigger>
@@ -223,7 +264,7 @@ export function QRCodeGenerator() {
                               <Button onClick={handleUseSuggestion} className="w-full">Use this suggestion</Button>
                             ) : (
                               <Button onClick={handleAiSuggest} disabled={isSuggesting || !aiPrompt} className="w-full">
-                                {isSuggesting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {isSuggesting && <Loader2 className="animate-spin" />}
                                 Generate Suggestion
                               </Button>
                             )}
@@ -240,7 +281,63 @@ export function QRCodeGenerator() {
               />
 
               <div className="space-y-4">
-                 <Label className="flex items-center gap-2"><Palette/> Customization</Label>
+                 <div className="flex justify-between items-center">
+                    <Label className="flex items-center gap-2"><Palette/> Customization</Label>
+                    <Dialog open={isColorAiDialogOpen} onOpenChange={setIsColorAiDialogOpen}>
+                        <DialogTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-sm">
+                            <Wand2 />
+                            Suggest Colors
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[425px]">
+                          <DialogHeader>
+                            <DialogTitle>Suggest Colors with AI</DialogTitle>
+                            <DialogDescription>
+                                Describe a theme, and we'll suggest a color palette for your QR code.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="grid gap-4 py-4">
+                            <Textarea
+                              id="color-ai-prompt"
+                              placeholder="e.g., A warm sunset over the ocean"
+                              value={colorAiPrompt}
+                              onChange={(e) => setColorAiPrompt(e.target.value)}
+                              className="col-span-3"
+                            />
+                          </div>
+                          {aiSuggestedColors && (
+                            <Card>
+                              <CardHeader className="p-4">
+                                <CardTitle className="text-base">Suggested Palette</CardTitle>
+                              </CardHeader>
+                              <CardContent className="p-4 pt-0 flex gap-4">
+                                  <div className="flex-1 text-center">
+                                      <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.fgColor }}></div>
+                                      <p className="text-sm mt-2 font-mono">{aiSuggestedColors.fgColor}</p>
+                                      <p className="text-xs text-muted-foreground">Foreground</p>
+                                  </div>
+                                  <div className="flex-1 text-center">
+                                      <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.bgColor }}></div>
+                                      <p className="text-sm mt-2 font-mono">{aiSuggestedColors.bgColor}</p>
+                                      <p className="text-xs text-muted-foreground">Background</p>
+                                  </div>
+                              </CardContent>
+                            </Card>
+                          )}
+                          <DialogFooter>
+                            {aiSuggestedColors ? (
+                              <Button onClick={handleUseSuggestedColors} className="w-full">Use these colors</Button>
+                            ) : (
+                              <Button onClick={handleColorAiSuggest} disabled={isSuggestingColors || !colorAiPrompt} className="w-full">
+                                {isSuggestingColors && <Loader2 className="animate-spin" />}
+                                Generate Colors
+                              </Button>
+                            )}
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <FormItem>
                         <FormLabel>Size ({size}px)</FormLabel>
@@ -255,13 +352,13 @@ export function QRCodeGenerator() {
                     <FormItem>
                         <FormLabel>Color</FormLabel>
                          <div className="relative flex items-center">
-                            <Input type="color" value={fgColor} onChange={(e) => setFgColor(e.target.value)} className="w-full p-0 h-10 border-none" />
+                            <Input type="color" value={fgColor} onChange={(e) => setFgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
                         </div>
                     </FormItem>
                     <FormItem>
                         <FormLabel>Background</FormLabel>
                         <div className="relative flex items-center">
-                            <Input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} className="w-full p-0 h-10 border-none" />
+                            <Input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
                         </div>
                     </FormItem>
                 </div>
