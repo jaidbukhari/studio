@@ -45,7 +45,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
 import {
   Tabs,
   TabsContent,
@@ -72,6 +74,11 @@ export function QRCodeGenerator() {
   const [gradientStart, setGradientStart] = React.useState("#f2f8ff");
   const [gradientEnd, setGradientEnd] = React.useState("#dde8f5");
   const [gradientDirection, setGradientDirection] = React.useState("to bottom right");
+
+  const [addText, setAddText] = React.useState(false);
+  const [logoText, setLogoText] = React.useState("");
+  const [logoTextColor, setLogoTextColor] = React.useState("#000000");
+  const [logoBgColor, setLogoBgColor] = React.useState("#ffffff");
 
   const [generatedContent, setGeneratedContent] = React.useState("https://firebase.google.com/");
   const [showQr, setShowQr] = React.useState(true);
@@ -176,6 +183,44 @@ export function QRCodeGenerator() {
       setAiSuggestedColors(null);
     }
   }, [isColorAiDialogOpen]);
+
+  React.useEffect(() => {
+    const canvas = qrCodeRef.current?.querySelector("canvas");
+    if (!canvas || !showQr) return;
+
+    // QRCodeCanvas re-renders when its props change, clearing the canvas.
+    // We only need to draw our text overlay if it's enabled.
+    if (addText && logoText) {
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        const dpr = window.devicePixelRatio || 1;
+        const fontSize = 16 * dpr;
+        const padding = 5 * dpr;
+        ctx.font = `bold ${fontSize}px sans-serif`;
+
+        const textMetrics = ctx.measureText(logoText);
+        const textWidth = textMetrics.width;
+        const textHeight = fontSize;
+
+        const rectWidth = textWidth + padding * 2;
+        const rectHeight = textHeight + padding;
+        
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+        
+        const rectX = centerX - rectWidth / 2;
+        const rectY = centerY - rectHeight / 2;
+        
+        ctx.fillStyle = logoBgColor;
+        ctx.fillRect(rectX, rectY, rectWidth, rectHeight);
+        
+        ctx.fillStyle = logoTextColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(logoText, centerX, centerY);
+      }
+    }
+  }, [generatedContent, size, fgColor, bgColor, bgMode, gradientStart, gradientEnd, gradientDirection, addText, logoText, logoTextColor, logoBgColor, showQr]);
 
 
   const handleDownload = React.useCallback(() => {
@@ -430,6 +475,49 @@ export function QRCodeGenerator() {
                         </TabsContent>
                     </Tabs>
                 </div>
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label>Logo Text</Label>
+                    <Switch checked={addText} onCheckedChange={setAddText} />
+                  </div>
+                  {addText && (
+                    <div className="space-y-4 rounded-md border p-4">
+                      <FormItem>
+                        <FormLabel>Text</FormLabel>
+                        <Input
+                          value={logoText}
+                          onChange={(e) => setLogoText(e.target.value)}
+                          placeholder="e.g., Your Brand"
+                          maxLength={20}
+                        />
+                      </FormItem>
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormItem>
+                          <FormLabel>Text Color</FormLabel>
+                          <Input
+                            type="color"
+                            value={logoTextColor}
+                            onChange={(e) => setLogoTextColor(e.target.value)}
+                            className="w-full p-0 h-10 border-none cursor-pointer"
+                          />
+                        </FormItem>
+                        <FormItem>
+                          <FormLabel>Background Color</FormLabel>
+                          <Input
+                            type="color"
+                            value={logoBgColor}
+                            onChange={(e) => setLogoBgColor(e.target.value)}
+                            className="w-full p-0 h-10 border-none cursor-pointer"
+                          />
+                        </FormItem>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
               </div>
             </CardContent>
             <CardFooter>
@@ -476,5 +564,3 @@ export function QRCodeGenerator() {
     </div>
   );
 }
-
-    
