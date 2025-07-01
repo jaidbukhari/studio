@@ -67,12 +67,12 @@ export function QRCodeGenerator() {
   const qrCodeRef = React.useRef<HTMLDivElement>(null);
 
   const [size, setSize] = React.useState(256);
-  const [fgColor, setFgColor] = React.useState("#0d2447");
-  const [bgColor, setBgColor] = React.useState("#f2f8ff");
+  const [fgColor, setFgColor] = React.useState("#3b0764");
+  const [bgColor, setBgColor] = React.useState("#f4effc");
   
   const [bgMode, setBgMode] = React.useState<"solid" | "gradient">("solid");
-  const [gradientStart, setGradientStart] = React.useState("#f2f8ff");
-  const [gradientEnd, setGradientEnd] = React.useState("#dde8f5");
+  const [gradientStart, setGradientStart] = React.useState("#f4effc");
+  const [gradientEnd, setGradientEnd] = React.useState("#e2d4f7");
   const [gradientDirection, setGradientDirection] = React.useState("to bottom right");
 
   const [addText, setAddText] = React.useState(false);
@@ -99,6 +99,22 @@ export function QRCodeGenerator() {
       content: "https://firebase.google.com/",
     },
   });
+
+  const qrKey = React.useMemo(() => {
+    return [
+      generatedContent,
+      size,
+      fgColor,
+      bgColor,
+      bgMode,
+      gradientStart,
+      gradientEnd,
+      gradientDirection,
+      addText,
+    ].join('-');
+  }, [
+    generatedContent, size, fgColor, bgColor, bgMode, gradientStart, gradientEnd, gradientDirection, addText
+  ]);
   
   const qrWrapperStyle = React.useMemo(() => {
     if (bgMode === "gradient") {
@@ -188,8 +204,6 @@ export function QRCodeGenerator() {
     const canvas = qrCodeRef.current?.querySelector("canvas");
     if (!canvas || !showQr) return;
 
-    // QRCodeCanvas re-renders when its props change, clearing the canvas.
-    // We only need to draw our text overlay if it's enabled.
     if (addText && logoText) {
       const ctx = canvas.getContext("2d");
       if (ctx) {
@@ -220,7 +234,7 @@ export function QRCodeGenerator() {
         ctx.fillText(logoText, centerX, centerY);
       }
     }
-  }, [generatedContent, size, fgColor, bgColor, bgMode, gradientStart, gradientEnd, gradientDirection, addText, logoText, logoTextColor, logoBgColor, showQr]);
+  }, [qrKey, addText, logoText, logoTextColor, logoBgColor, showQr]);
 
 
   const handleDownload = React.useCallback(() => {
@@ -540,6 +554,7 @@ export function QRCodeGenerator() {
             <CardContent className="flex items-center justify-center p-6">
               <div ref={qrCodeRef} className="p-4 rounded-lg shadow-inner border" style={qrWrapperStyle} data-ai-hint="qr code">
                   <QRCodeCanvas
+                    key={qrKey}
                     value={generatedContent}
                     size={size}
                     bgColor={bgMode === 'gradient' ? 'transparent' : bgColor}
