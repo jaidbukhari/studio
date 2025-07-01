@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,7 +38,20 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -53,6 +67,11 @@ export function QRCodeGenerator() {
   const [size, setSize] = React.useState(256);
   const [fgColor, setFgColor] = React.useState("#0d2447");
   const [bgColor, setBgColor] = React.useState("#f2f8ff");
+  
+  const [bgMode, setBgMode] = React.useState<"solid" | "gradient">("solid");
+  const [gradientStart, setGradientStart] = React.useState("#f2f8ff");
+  const [gradientEnd, setGradientEnd] = React.useState("#dde8f5");
+  const [gradientDirection, setGradientDirection] = React.useState("to bottom right");
 
   const [generatedContent, setGeneratedContent] = React.useState("https://firebase.google.com/");
   const [showQr, setShowQr] = React.useState(true);
@@ -73,6 +92,13 @@ export function QRCodeGenerator() {
       content: "https://firebase.google.com/",
     },
   });
+  
+  const qrWrapperStyle = React.useMemo(() => {
+    if (bgMode === "gradient") {
+        return { backgroundImage: `linear-gradient(${gradientDirection}, ${gradientStart}, ${gradientEnd})` };
+    }
+    return { backgroundColor: bgColor };
+  }, [bgMode, gradientDirection, gradientStart, gradientEnd, bgColor]);
 
   function onSubmit(values: z.infer<typeof qrFormSchema>) {
     setGeneratedContent(values.content);
@@ -123,6 +149,7 @@ export function QRCodeGenerator() {
     try {
       const suggestion = await suggestColors({ prompt: colorAiPrompt });
       setAiSuggestedColors(suggestion);
+      setBgMode("solid");
     } catch (error) {
       console.error("AI color suggestion failed:", error);
       toast({
@@ -338,7 +365,7 @@ export function QRCodeGenerator() {
                         </DialogContent>
                       </Dialog>
                  </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormItem>
                         <FormLabel>Size ({size}px)</FormLabel>
                         <Slider
@@ -350,17 +377,58 @@ export function QRCodeGenerator() {
                         />
                     </FormItem>
                     <FormItem>
-                        <FormLabel>Color</FormLabel>
+                        <FormLabel>Foreground Color</FormLabel>
                          <div className="relative flex items-center">
                             <Input type="color" value={fgColor} onChange={(e) => setFgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
                         </div>
                     </FormItem>
-                    <FormItem>
-                        <FormLabel>Background</FormLabel>
-                        <div className="relative flex items-center">
-                            <Input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
-                        </div>
-                    </FormItem>
+                </div>
+                 <div className="space-y-2">
+                    <Label>Background</Label>
+                    <Tabs value={bgMode} onValueChange={(value) => setBgMode(value as "solid" | "gradient")} className="w-full">
+                        <TabsList className="grid w-full grid-cols-2">
+                            <TabsTrigger value="solid">Solid</TabsTrigger>
+                            <TabsTrigger value="gradient">Gradient</TabsTrigger>
+                        </TabsList>
+                        <TabsContent value="solid" className="pt-4">
+                             <FormItem>
+                                <FormLabel>Background Color</FormLabel>
+                                <div className="relative flex items-center">
+                                    <Input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
+                                </div>
+                            </FormItem>
+                        </TabsContent>
+                        <TabsContent value="gradient" className="pt-4 space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <FormItem>
+                                    <FormLabel>From</FormLabel>
+                                     <Input type="color" value={gradientStart} onChange={(e) => setGradientStart(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
+                                </FormItem>
+                                 <FormItem>
+                                    <FormLabel>To</FormLabel>
+                                     <Input type="color" value={gradientEnd} onChange={(e) => setGradientEnd(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
+                                </FormItem>
+                            </div>
+                            <FormItem>
+                                <FormLabel>Direction</FormLabel>
+                                 <Select value={gradientDirection} onValueChange={setGradientDirection}>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select a direction" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="to bottom">To Bottom</SelectItem>
+                                        <SelectItem value="to top">To Top</SelectItem>
+                                        <SelectItem value="to left">To Left</SelectItem>
+                                        <SelectItem value="to right">To Right</SelectItem>
+                                        <SelectItem value="to bottom right">To Bottom Right</SelectItem>
+                                        <SelectItem value="to bottom left">To Bottom Left</SelectItem>
+                                        <SelectItem value="to top right">To Top Right</SelectItem>
+                                        <SelectItem value="to top left">To Top Left</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormItem>
+                        </TabsContent>
+                    </Tabs>
                 </div>
               </div>
             </CardContent>
@@ -382,11 +450,11 @@ export function QRCodeGenerator() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex items-center justify-center p-6">
-              <div ref={qrCodeRef} className="p-4 bg-card rounded-lg shadow-inner border" data-ai-hint="qr code">
+              <div ref={qrCodeRef} className="p-4 rounded-lg shadow-inner border" style={qrWrapperStyle} data-ai-hint="qr code">
                   <QRCodeCanvas
                     value={generatedContent}
                     size={size}
-                    bgColor={bgColor}
+                    bgColor={bgMode === 'gradient' ? 'transparent' : bgColor}
                     fgColor={fgColor}
                     level={"H"}
                     includeMargin={true}
@@ -408,3 +476,5 @@ export function QRCodeGenerator() {
     </div>
   );
 }
+
+    
