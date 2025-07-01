@@ -1,9 +1,13 @@
 import { QRCodeGenerator } from '@/components/qr-code-generator';
 import { Toaster } from "@/components/ui/toaster"
+import { ModeToggle } from "@/components/mode-toggle";
 
 export default function Home() {
   return (
-    <div className="dark">
+    <div className="relative">
+       <div className="absolute top-4 right-4 z-10">
+          <ModeToggle />
+        </div>
       <main className="flex min-h-screen w-full flex-col items-center justify-center bg-background p-4 sm:p-8">
         <div className="w-full max-w-6xl">
           <header className="mb-8 text-center md:mb-12">

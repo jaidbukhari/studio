@@ -382,7 +382,7 @@ export function QRCodeGenerator() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex items-center justify-center p-6">
-              <div ref={qrCodeRef} className="p-4 bg-white rounded-lg shadow-inner border" data-ai-hint="qr code">
+              <div ref={qrCodeRef} className="p-4 bg-card rounded-lg shadow-inner border" data-ai-hint="qr code">
                   <QRCodeCanvas
                     value={generatedContent}
                     size={size}
