@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'your QR',
-  description: 'Your personal QR code generator.',
+  description: 'Created by Jaid Bukhari',
 };
 
 export default function RootLayout({

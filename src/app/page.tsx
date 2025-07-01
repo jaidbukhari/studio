@@ -11,7 +11,7 @@ export default function Home() {
               your QR
             </h1>
             <p className="mt-2 text-lg text-muted-foreground sm:mt-3 sm:text-xl">
-              Your personal QR code generator.
+              Created by Jaid Bukhari
             </p>
           </header>
           <QRCodeGenerator />
