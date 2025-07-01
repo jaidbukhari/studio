@@ -1,12 +1,13 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Download, Palette, Share2, Wand2 } from "lucide-react";
+import { Download, Loader2, Palette, Share2, Wand2 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { suggestContent } from "@/ai/flows/suggest-content-flow";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,6 +17,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -27,11 +37,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 const qrFormSchema = z.object({
-  content: z.string().min(1, { message: "Content cannot be empty." }).url({ message: "Please enter a valid URL." }),
+  content: z.string().min(1, { message: "Content cannot be empty." }),
 });
 
 export function QRCodeGenerator() {
@@ -44,6 +55,11 @@ export function QRCodeGenerator() {
   
   const [generatedContent, setGeneratedContent] = React.useState("https://firebase.google.com/");
   const [showQr, setShowQr] = React.useState(true);
+
+  const [isAiDialogOpen, setIsAiDialogOpen] = React.useState(false);
+  const [aiPrompt, setAiPrompt] = React.useState("");
+  const [aiSuggestion, setAiSuggestion] = React.useState("");
+  const [isSuggesting, setIsSuggesting] = React.useState(false);
 
   const form = useForm<z.infer<typeof qrFormSchema>>({
     resolver: zodResolver(qrFormSchema),
@@ -62,6 +78,37 @@ export function QRCodeGenerator() {
       description: "Your new QR code is ready.",
     });
   }
+  
+  const handleAiSuggest = async () => {
+    if (!aiPrompt) return;
+    setIsSuggesting(true);
+    setAiSuggestion("");
+    try {
+      const suggestion = await suggestContent({ prompt: aiPrompt });
+      setAiSuggestion(suggestion);
+    } catch (error) {
+      console.error("AI suggestion failed:", error);
+      toast({
+        variant: "destructive",
+        title: "AI Suggestion Failed",
+        description: "Could not get a suggestion. Please try again.",
+      });
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
+
+  const handleUseSuggestion = () => {
+    form.setValue("content", aiSuggestion);
+    setIsAiDialogOpen(false);
+  };
+
+  React.useEffect(() => {
+    if (!isAiDialogOpen) {
+      setAiPrompt("");
+      setAiSuggestion("");
+    }
+  }, [isAiDialogOpen]);
 
   const handleDownload = React.useCallback(() => {
     const canvas = qrCodeRef.current?.querySelector("canvas");
@@ -136,7 +183,54 @@ export function QRCodeGenerator() {
                 name="content"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Content (URL, text, etc.)</FormLabel>
+                    <div className="flex justify-between items-center">
+                      <FormLabel>Content (URL, text, etc.)</FormLabel>
+                      <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+                        <DialogTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-sm">
+                            <Wand2 className="mr-2 h-4 w-4" />
+                            Suggest with AI
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-[425px]">
+                          <DialogHeader>
+                            <DialogTitle>Suggest Content with AI</DialogTitle>
+                            <DialogDescription>
+                              Describe what you want your QR code to be for, and we'll suggest some content.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="grid gap-4 py-4">
+                            <Textarea
+                              id="ai-prompt"
+                              placeholder="e.g., A link to my personal portfolio website"
+                              value={aiPrompt}
+                              onChange={(e) => setAiPrompt(e.target.value)}
+                              className="col-span-3"
+                            />
+                          </div>
+                          {aiSuggestion && (
+                            <Card>
+                              <CardHeader className="p-4">
+                                <CardTitle className="text-base">Suggested Content</CardTitle>
+                              </CardHeader>
+                              <CardContent className="p-4 pt-0">
+                                <p className="text-sm bg-muted p-3 rounded-md break-all">{aiSuggestion}</p>
+                              </CardContent>
+                            </Card>
+                          )}
+                          <DialogFooter>
+                            {aiSuggestion ? (
+                              <Button onClick={handleUseSuggestion} className="w-full">Use this suggestion</Button>
+                            ) : (
+                              <Button onClick={handleAiSuggest} disabled={isSuggesting || !aiPrompt} className="w-full">
+                                {isSuggesting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Generate Suggestion
+                              </Button>
+                            )}
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
                     <FormControl>
                       <Input placeholder="e.g., https://example.com" {...field} />
                     </FormControl>
