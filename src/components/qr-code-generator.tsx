@@ -91,7 +91,7 @@ export function QRCodeGenerator() {
           const file = new File([blob], "qrcode.png", { type: "image/png" });
           try {
             await navigator.share({
-              title: "QRCode Swift",
+              title: "your QR",
               text: `Check out this QR code for: ${generatedContent}`,
               files: [file],
             });
