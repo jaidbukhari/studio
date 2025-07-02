@@ -104,9 +104,12 @@ export function QRCodeGenerator() {
       gradientEnd,
       gradientDirection,
       addText,
+      logoText,
+      logoTextColor,
+      logoBgColor
     ].join('-');
   }, [
-    generatedContent, size, fgColor, bgColor, bgMode, gradientStart, gradientEnd, gradientDirection, addText
+    generatedContent, size, fgColor, bgColor, bgMode, gradientStart, gradientEnd, gradientDirection, addText, logoText, logoTextColor, logoBgColor
   ]);
   
   const qrWrapperStyle = React.useMemo(() => {
@@ -239,6 +242,23 @@ export function QRCodeGenerator() {
     if (addText && logoText) {
       const ctx = canvas.getContext("2d");
       if (ctx) {
+        // This is a re-render dependent on the key, so we clear previous drawings
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // We need to re-draw the QR code if we cleared the canvas
+        const tempCanvas = document.createElement('canvas');
+        const qrCodeForDrawing = new QRCodeCanvas({
+            value: generatedContent,
+            size: size,
+            bgColor: bgMode === 'gradient' ? 'transparent' : bgColor,
+            fgColor: fgColor,
+            level: "H",
+            includeMargin: true
+        });
+        const qrCanvas = qrCodeForDrawing.render(tempCanvas);
+        ctx.drawImage(qrCanvas, 0, 0);
+
+
         const dpr = window.devicePixelRatio || 1;
         const fontSize = 16 * dpr;
         const padding = 5 * dpr;
@@ -266,7 +286,7 @@ export function QRCodeGenerator() {
         ctx.fillText(logoText, centerX, centerY);
       }
     }
-  }, [qrKey, addText, logoText, logoTextColor, logoBgColor, showQr]);
+  }, [qrKey, addText, logoText, logoTextColor, logoBgColor, showQr, generatedContent, size, bgColor, fgColor, bgMode]);
 
 
   const handleDownload = React.useCallback(() => {
@@ -469,7 +489,7 @@ export function QRCodeGenerator() {
                           <div className="grid gap-4 py-4">
                             <Textarea
                               id="color-ai-prompt"
-                              placeholder="e.g., A warm sunset over the ocean"
+                              placeholder='e.g., "playful and vibrant" or "elegant dark mode"'
                               value={colorAiPrompt}
                               onChange={(e) => setColorAiPrompt(e.target.value)}
                               className="col-span-3"

@@ -30,11 +30,20 @@ const suggestColorsPrompt = ai.definePrompt(
         name: 'suggestColorsPrompt',
         input: {schema: SuggestColorsInputSchema},
         output: {schema: SuggestColorsOutputSchema},
-        prompt: `You are a design assistant that helps users generate a color palette for their QR codes.
-The user will provide a prompt describing a theme. You should suggest a foreground and a background color that are visually appealing, have high contrast for scannability, and are relevant to the theme.
+        prompt: `You are a design assistant specializing in creating visually appealing and highly scannable QR code color palettes.
+The user will provide a prompt describing a theme or a style. Your task is to suggest a foreground color and a background color.
+
+Consider the following:
+1.  **High Contrast**: The most important factor for scannability. There must be a significant difference in brightness between the foreground and background. Dark foreground on a light background is safest.
+2.  **Theme Relevance**: The colors should match the user's prompt, whether it's a concrete theme (e.g., "ocean", "forest") or an abstract style (e.g., "modern", "minimal", "playful", "elegant", "corporate").
+3.  **Aesthetics**: The colors should be harmonious and visually pleasing.
+
 Provide the colors as hex codes.
 
-For example, if the prompt is "ocean theme", you might suggest a dark blue foreground and a light cyan background.
+For example:
+-   If the prompt is "playful", you might suggest a vibrant color like #FF5733 (vibrant orange) on a light, complementary background like #FFF3E0 (pale orange).
+-   If the prompt is "elegant", you might suggest a deep, rich color like #4A235A (deep purple) on a soft, light background like #F5EEF8 (lavender blush).
+-   If the prompt is "corporate", you might suggest a professional blue like #004085 on a clean white like #FFFFFF.
 
 User prompt: {{{prompt}}}
 `,
