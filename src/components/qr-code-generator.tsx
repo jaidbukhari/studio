@@ -42,10 +42,19 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@/components/ui/tabs";
+  } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+
+// A small helper component to make color pickers look nicer.
+const ColorInput = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
+    <div className="relative flex items-center">
+        <Input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
+        <div className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none font-mono text-sm text-foreground/50">{value.toUpperCase()}</div>
+    </div>
+);
+
 
 export function QRCodeGenerator() {
   const { toast } = useToast();
@@ -74,12 +83,9 @@ export function QRCodeGenerator() {
   const [gradientDirection, setGradientDirection] = React.useState("to bottom right");
 
   const [addText, setAddText] = React.useState(false);
-  const [logoText, setLogoText] = React.useState("");
-  const [logoTextColor, setLogoTextColor] = React.useState("#000000");
-  const [logoBgColor, setLogoBgColor] = React.useState("#ffffff");
-
-  const [generatedContent, setGeneratedContent] = React.useState(textContent);
-  const [showQr, setShowQr] = React.useState(true);
+  const [logoText, setLogoText] = React.useState("your QR");
+  const [logoTextColor, setLogoTextColor] = React.useState("#ffffff");
+  const [logoBgColor, setLogoBgColor] = React.useState("#3b0764");
 
   // AI State
   const [isAiDialogOpen, setIsAiDialogOpen] = React.useState(false);
@@ -92,6 +98,23 @@ export function QRCodeGenerator() {
   const [aiSuggestedColors, setAiSuggestedColors] = React.useState<{fgColor: string; bgColor: string} | null>(null);
   const [isSuggestingColors, setIsSuggestingColors] = React.useState(false);
 
+  const generatedContent = React.useMemo(() => {
+    switch (activeTab) {
+      case 'text':
+        return textContent || " "; // Return a space to render a blank QR code
+      case 'email':
+        if (!emailAddress) return " ";
+        return `mailto:${emailAddress}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+      case 'phone':
+        if (!phoneNumber) return " ";
+        return `tel:${phoneNumber}`;
+      case 'wifi':
+        if (!wifiSsid) return " ";
+        return `WIFI:T:${wifiEncryption};S:${wifiSsid};P:${wifiPassword};;`;
+      default:
+        return " ";
+    }
+  }, [activeTab, textContent, emailAddress, emailSubject, emailBody, phoneNumber, wifiSsid, wifiPassword, wifiEncryption]);
 
   const qrKey = React.useMemo(() => {
     return [
@@ -118,50 +141,6 @@ export function QRCodeGenerator() {
     }
     return { backgroundColor: bgColor };
   }, [bgMode, gradientDirection, gradientStart, gradientEnd, bgColor]);
-
-  const handleGenerate = () => {
-    let content = "";
-    switch (activeTab) {
-      case 'text':
-        if (!textContent) {
-          toast({ variant: "destructive", title: "Error", description: "Content cannot be empty." });
-          return;
-        }
-        content = textContent;
-        break;
-      case 'email':
-        if (!emailAddress) {
-          toast({ variant: "destructive", title: "Error", description: "Email address cannot be empty." });
-          return;
-        }
-        content = `mailto:${emailAddress}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
-        break;
-      case 'phone':
-        if (!phoneNumber) {
-          toast({ variant: "destructive", title: "Error", description: "Phone number cannot be empty." });
-          return;
-        }
-        content = `tel:${phoneNumber}`;
-        break;
-      case 'wifi':
-        if (!wifiSsid) {
-          toast({ variant: "destructive", title: "Error", description: "Network name (SSID) cannot be empty." });
-          return;
-        }
-        content = `WIFI:T:${wifiEncryption};S:${wifiSsid};P:${wifiPassword};;`;
-        break;
-      default:
-        return;
-    }
-    setGeneratedContent(content);
-    if (!showQr) {
-      setShowQr(true);
-    }
-    toast({
-      title: "QR Code Generated!",
-      description: "Your new QR code is ready.",
-    });
-  };
   
   const handleAiSuggest = async () => {
     if (!aiPrompt) return;
@@ -183,10 +162,22 @@ export function QRCodeGenerator() {
   };
 
   const handleUseSuggestion = () => {
-    if (activeTab === 'text') {
+    // This logic can be improved to detect content type and fill fields.
+    // For now, it applies the suggestion to the most relevant field or switches to text.
+     switch (activeTab) {
+      case 'text':
         setTextContent(aiSuggestion);
-    } else {
-        // A simple way to handle this for now is to switch to text tab and apply it there.
+        break;
+      case 'email':
+        setEmailAddress(aiSuggestion);
+        break;
+      case 'phone':
+        setPhoneNumber(aiSuggestion);
+        break;
+      case 'wifi':
+        setWifiSsid(aiSuggestion);
+        break;
+      default:
         setActiveTab('text');
         setTextContent(aiSuggestion);
     }
@@ -235,58 +226,43 @@ export function QRCodeGenerator() {
     }
   }, [isColorAiDialogOpen]);
 
+  // This effect correctly draws the text overlay on the QR code canvas.
+  // It relies on the `key` prop on QRCodeCanvas to ensure the canvas is fresh before drawing.
   React.useEffect(() => {
     const canvas = qrCodeRef.current?.querySelector("canvas");
-    if (!canvas || !showQr) return;
-
-    if (addText && logoText) {
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        // This is a re-render dependent on the key, so we clear previous drawings
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-        // We need to re-draw the QR code if we cleared the canvas
-        const tempCanvas = document.createElement('canvas');
-        const qrCodeForDrawing = new QRCodeCanvas({
-            value: generatedContent,
-            size: size,
-            bgColor: bgMode === 'gradient' ? 'transparent' : bgColor,
-            fgColor: fgColor,
-            level: "H",
-            includeMargin: true
-        });
-        const qrCanvas = qrCodeForDrawing.render(tempCanvas);
-        ctx.drawImage(qrCanvas, 0, 0);
-
-
-        const dpr = window.devicePixelRatio || 1;
-        const fontSize = 16 * dpr;
-        const padding = 5 * dpr;
-        ctx.font = `bold ${fontSize}px sans-serif`;
-
-        const textMetrics = ctx.measureText(logoText);
-        const textWidth = textMetrics.width;
-        const textHeight = fontSize;
-
-        const rectWidth = textWidth + padding * 2;
-        const rectHeight = textHeight + padding;
-        
-        const centerX = canvas.width / 2;
-        const centerY = canvas.height / 2;
-        
-        const rectX = centerX - rectWidth / 2;
-        const rectY = centerY - rectHeight / 2;
-        
-        ctx.fillStyle = logoBgColor;
-        ctx.fillRect(rectX, rectY, rectWidth, rectHeight);
-        
-        ctx.fillStyle = logoTextColor;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(logoText, centerX, centerY);
-      }
+    if (!addText || !logoText || !canvas) {
+      return;
     }
-  }, [qrKey, addText, logoText, logoTextColor, logoBgColor, showQr, generatedContent, size, bgColor, fgColor, bgMode]);
+
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      const dpr = window.devicePixelRatio || 1;
+      const fontSize = 16 * dpr;
+      const padding = 5 * dpr;
+      ctx.font = `bold ${fontSize}px sans-serif`;
+
+      const textMetrics = ctx.measureText(logoText);
+      const textWidth = textMetrics.width;
+      const textHeight = fontSize;
+
+      const rectWidth = textWidth + padding * 2;
+      const rectHeight = textHeight + padding;
+      
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2;
+      
+      const rectX = centerX - rectWidth / 2;
+      const rectY = centerY - rectHeight / 2;
+      
+      ctx.fillStyle = logoBgColor;
+      ctx.fillRect(rectX, rectY, rectWidth, rectHeight);
+      
+      ctx.fillStyle = logoTextColor;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(logoText, centerX, centerY);
+    }
+  }, [qrKey, addText, logoText, logoTextColor, logoBgColor]);
 
 
   const handleDownload = React.useCallback(() => {
@@ -318,7 +294,7 @@ export function QRCodeGenerator() {
           try {
             await navigator.share({
               title: "your QR",
-              text: `Check out this QR code for: ${generatedContent}`,
+              text: `Check out this QR code I made!`,
               files: [file],
             });
             toast({ title: "Success", description: "QR Code shared." });
@@ -340,7 +316,9 @@ export function QRCodeGenerator() {
         description: "Web Share API is not supported in your browser.",
       });
     }
-  }, [generatedContent, toast]);
+  }, [toast]);
+
+  const showQr = generatedContent.trim().length > 0;
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
@@ -351,13 +329,13 @@ export function QRCodeGenerator() {
                 Create Your QR Code
               </CardTitle>
               <CardDescription>
-                Enter your content and customize the design.
+                Enter your content and customize the design. Your QR code will update automatically.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
 
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="grid w-full grid-cols-4">
+                <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
                   <TabsTrigger value="text"><Link/>Text/URL</TabsTrigger>
                   <TabsTrigger value="email"><Mail/>Email</TabsTrigger>
                   <TabsTrigger value="phone"><Phone/>Phone</TabsTrigger>
@@ -503,12 +481,12 @@ export function QRCodeGenerator() {
                               <CardContent className="p-4 pt-0 flex gap-4">
                                   <div className="flex-1 text-center">
                                       <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.fgColor }}></div>
-                                      <p className="text-sm mt-2 font-mono">{aiSuggestedColors.fgColor}</p>
+                                      <p className="text-sm mt-2 font-mono">{aiSuggestedColors.fgColor.toUpperCase()}</p>
                                       <p className="text-xs text-muted-foreground">Foreground</p>
                                   </div>
                                   <div className="flex-1 text-center">
                                       <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.bgColor }}></div>
-                                      <p className="text-sm mt-2 font-mono">{aiSuggestedColors.bgColor}</p>
+                                      <p className="text-sm mt-2 font-mono">{aiSuggestedColors.bgColor.toUpperCase()}</p>
                                       <p className="text-xs text-muted-foreground">Background</p>
                                   </div>
                               </CardContent>
@@ -540,9 +518,7 @@ export function QRCodeGenerator() {
                     </div>
                     <div className="space-y-2">
                         <Label>Foreground Color</Label>
-                         <div className="relative flex items-center">
-                            <Input type="color" value={fgColor} onChange={(e) => setFgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
-                        </div>
+                        <ColorInput value={fgColor} onChange={setFgColor} />
                     </div>
                 </div>
                  <div className="space-y-2">
@@ -555,20 +531,18 @@ export function QRCodeGenerator() {
                         <TabsContent value="solid" className="pt-4">
                              <div className="space-y-2">
                                 <Label>Background Color</Label>
-                                <div className="relative flex items-center">
-                                    <Input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
-                                </div>
+                                <ColorInput value={bgColor} onChange={setBgColor} />
                             </div>
                         </TabsContent>
                         <TabsContent value="gradient" className="pt-4 space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label>From</Label>
-                                     <Input type="color" value={gradientStart} onChange={(e) => setGradientStart(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
+                                    <ColorInput value={gradientStart} onChange={setGradientStart} />
                                 </div>
                                  <div className="space-y-2">
                                     <Label>To</Label>
-                                     <Input type="color" value={gradientEnd} onChange={(e) => setGradientEnd(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
+                                    <ColorInput value={gradientEnd} onChange={setGradientEnd} />
                                 </div>
                             </div>
                             <div className="space-y-2">
@@ -597,7 +571,7 @@ export function QRCodeGenerator() {
 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <Label>Logo Text</Label>
+                    <Label className="flex items-center gap-2">Logo Text</Label>
                     <Switch checked={addText} onCheckedChange={setAddText} />
                   </div>
                   {addText && (
@@ -614,21 +588,11 @@ export function QRCodeGenerator() {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label>Text Color</Label>
-                          <Input
-                            type="color"
-                            value={logoTextColor}
-                            onChange={(e) => setLogoTextColor(e.target.value)}
-                            className="w-full p-0 h-10 border-none cursor-pointer"
-                          />
+                          <ColorInput value={logoTextColor} onChange={setLogoTextColor} />
                         </div>
                         <div className="space-y-2">
                           <Label>Background Color</Label>
-                          <Input
-                            type="color"
-                            value={logoBgColor}
-                            onChange={(e) => setLogoBgColor(e.target.value)}
-                            className="w-full p-0 h-10 border-none cursor-pointer"
-                          />
+                          <ColorInput value={logoBgColor} onChange={setLogoBgColor} />
                         </div>
                       </div>
                     </div>
@@ -637,11 +601,6 @@ export function QRCodeGenerator() {
 
               </div>
             </CardContent>
-            <CardFooter>
-              <Button onClick={handleGenerate} className="w-full">
-                Generate QR Code
-              </Button>
-            </CardFooter>
       </Card>
 
       <div className={cn("lg:col-span-2 transition-all duration-500", showQr ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none")}>
@@ -653,24 +612,33 @@ export function QRCodeGenerator() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex items-center justify-center p-6">
-              <div ref={qrCodeRef} className="p-4 rounded-lg shadow-inner border" style={qrWrapperStyle} data-ai-hint="qr code">
-                  <QRCodeCanvas
-                    key={qrKey}
-                    value={generatedContent}
-                    size={size}
-                    bgColor={bgMode === 'gradient' ? 'transparent' : bgColor}
-                    fgColor={fgColor}
-                    level={"H"}
-                    includeMargin={true}
-                  />
-              </div>
+             {showQr ? (
+                <div ref={qrCodeRef} className="p-4 rounded-lg shadow-inner border" style={qrWrapperStyle} data-ai-hint="qr code">
+                    <QRCodeCanvas
+                      key={qrKey}
+                      value={generatedContent}
+                      size={size}
+                      bgColor={bgMode === 'gradient' ? 'transparent' : bgColor}
+                      fgColor={fgColor}
+                      level={"H"}
+                      includeMargin={true}
+                    />
+                </div>
+              ) : (
+                <div className="w-full aspect-square flex items-center justify-center bg-muted/50 rounded-lg">
+                    <div className="text-center text-muted-foreground">
+                        <p>Enter content to generate</p>
+                        <p>your QR code</p>
+                    </div>
+                </div>
+              )}
             </CardContent>
             <CardFooter className="flex-col sm:flex-row gap-2">
-              <Button onClick={handleDownload} variant="secondary" className="w-full">
+              <Button onClick={handleDownload} variant="secondary" className="w-full" disabled={!showQr}>
                 <Download/>
                 Download
               </Button>
-              <Button onClick={handleShare} variant="secondary" className="w-full">
+              <Button onClick={handleShare} variant="secondary" className="w-full" disabled={!showQr}>
                 <Share2/>
                 Share
               </Button>
