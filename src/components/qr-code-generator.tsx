@@ -1,12 +1,9 @@
 
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Download, Loader2, Palette, Share2, Wand2 } from "lucide-react";
+import { Download, Link, Loader2, Mail, Palette, Phone, Share2, Wand2, Wifi } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import * as React from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
 
 import { suggestColors } from "@/ai/flows/suggest-colors-flow";
 import { suggestContent } from "@/ai/flows/suggest-content-flow";
@@ -28,14 +25,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -58,14 +47,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-const qrFormSchema = z.object({
-  content: z.string().min(1, { message: "Content cannot be empty." }),
-});
-
 export function QRCodeGenerator() {
   const { toast } = useToast();
   const qrCodeRef = React.useRef<HTMLDivElement>(null);
 
+  // QR Content State
+  const [activeTab, setActiveTab] = React.useState("text");
+  const [textContent, setTextContent] = React.useState("https://firebase.google.com/");
+  const [emailAddress, setEmailAddress] = React.useState("");
+  const [emailSubject, setEmailSubject] = React.useState("");
+  const [emailBody, setEmailBody] = React.useState("");
+  const [phoneNumber, setPhoneNumber] = React.useState("");
+  const [wifiSsid, setWifiSsid] = React.useState("");
+  const [wifiPassword, setWifiPassword] = React.useState("");
+  const [wifiEncryption, setWifiEncryption] = React.useState("WPA");
+
+
+  // Customization State
   const [size, setSize] = React.useState(256);
   const [fgColor, setFgColor] = React.useState("#3b0764");
   const [bgColor, setBgColor] = React.useState("#f4effc");
@@ -80,9 +78,10 @@ export function QRCodeGenerator() {
   const [logoTextColor, setLogoTextColor] = React.useState("#000000");
   const [logoBgColor, setLogoBgColor] = React.useState("#ffffff");
 
-  const [generatedContent, setGeneratedContent] = React.useState("https://firebase.google.com/");
+  const [generatedContent, setGeneratedContent] = React.useState(textContent);
   const [showQr, setShowQr] = React.useState(true);
 
+  // AI State
   const [isAiDialogOpen, setIsAiDialogOpen] = React.useState(false);
   const [aiPrompt, setAiPrompt] = React.useState("");
   const [aiSuggestion, setAiSuggestion] = React.useState("");
@@ -93,12 +92,6 @@ export function QRCodeGenerator() {
   const [aiSuggestedColors, setAiSuggestedColors] = React.useState<{fgColor: string; bgColor: string} | null>(null);
   const [isSuggestingColors, setIsSuggestingColors] = React.useState(false);
 
-  const form = useForm<z.infer<typeof qrFormSchema>>({
-    resolver: zodResolver(qrFormSchema),
-    defaultValues: {
-      content: "https://firebase.google.com/",
-    },
-  });
 
   const qrKey = React.useMemo(() => {
     return [
@@ -123,8 +116,41 @@ export function QRCodeGenerator() {
     return { backgroundColor: bgColor };
   }, [bgMode, gradientDirection, gradientStart, gradientEnd, bgColor]);
 
-  function onSubmit(values: z.infer<typeof qrFormSchema>) {
-    setGeneratedContent(values.content);
+  const handleGenerate = () => {
+    let content = "";
+    switch (activeTab) {
+      case 'text':
+        if (!textContent) {
+          toast({ variant: "destructive", title: "Error", description: "Content cannot be empty." });
+          return;
+        }
+        content = textContent;
+        break;
+      case 'email':
+        if (!emailAddress) {
+          toast({ variant: "destructive", title: "Error", description: "Email address cannot be empty." });
+          return;
+        }
+        content = `mailto:${emailAddress}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
+        break;
+      case 'phone':
+        if (!phoneNumber) {
+          toast({ variant: "destructive", title: "Error", description: "Phone number cannot be empty." });
+          return;
+        }
+        content = `tel:${phoneNumber}`;
+        break;
+      case 'wifi':
+        if (!wifiSsid) {
+          toast({ variant: "destructive", title: "Error", description: "Network name (SSID) cannot be empty." });
+          return;
+        }
+        content = `WIFI:T:${wifiEncryption};S:${wifiSsid};P:${wifiPassword};;`;
+        break;
+      default:
+        return;
+    }
+    setGeneratedContent(content);
     if (!showQr) {
       setShowQr(true);
     }
@@ -132,7 +158,7 @@ export function QRCodeGenerator() {
       title: "QR Code Generated!",
       description: "Your new QR code is ready.",
     });
-  }
+  };
   
   const handleAiSuggest = async () => {
     if (!aiPrompt) return;
@@ -154,7 +180,13 @@ export function QRCodeGenerator() {
   };
 
   const handleUseSuggestion = () => {
-    form.setValue("content", aiSuggestion);
+    if (activeTab === 'text') {
+        setTextContent(aiSuggestion);
+    } else {
+        // A simple way to handle this for now is to switch to text tab and apply it there.
+        setActiveTab('text');
+        setTextContent(aiSuggestion);
+    }
     setIsAiDialogOpen(false);
   };
 
@@ -293,8 +325,6 @@ export function QRCodeGenerator() {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
       <Card className="lg:col-span-3">
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Wand2 className="text-primary" />
@@ -305,66 +335,119 @@ export function QRCodeGenerator() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              <FormField
-                control={form.control}
-                name="content"
-                render={({ field }) => (
-                  <FormItem>
-                    <div className="flex justify-between items-center">
-                      <FormLabel>Content (URL, text, etc.)</FormLabel>
-                      <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
-                        <DialogTrigger asChild>
-                          <Button variant="ghost" size="sm" className="text-sm">
-                            <Wand2 />
-                            Suggest with AI
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-[425px]">
-                          <DialogHeader>
-                            <DialogTitle>Suggest Content with AI</DialogTitle>
-                            <DialogDescription>
-                              Describe what you want your QR code to be for, and we'll suggest some content.
-                            </DialogDescription>
-                          </DialogHeader>
-                          <div className="grid gap-4 py-4">
-                            <Textarea
-                              id="ai-prompt"
-                              placeholder="e.g., A link to my personal portfolio website"
-                              value={aiPrompt}
-                              onChange={(e) => setAiPrompt(e.target.value)}
-                              className="col-span-3"
-                            />
-                          </div>
-                          {aiSuggestion && (
-                            <Card>
-                              <CardHeader className="p-4">
-                                <CardTitle className="text-base">Suggested Content</CardTitle>
-                              </CardHeader>
-                              <CardContent className="p-4 pt-0">
-                                <p className="text-sm bg-muted p-3 rounded-md break-all">{aiSuggestion}</p>
-                              </CardContent>
-                            </Card>
-                          )}
-                          <DialogFooter>
-                            {aiSuggestion ? (
-                              <Button onClick={handleUseSuggestion} className="w-full">Use this suggestion</Button>
-                            ) : (
-                              <Button onClick={handleAiSuggest} disabled={isSuggesting || !aiPrompt} className="w-full">
-                                {isSuggesting && <Loader2 className="animate-spin" />}
-                                Generate Suggestion
+
+              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                <TabsList className="grid w-full grid-cols-4">
+                  <TabsTrigger value="text"><Link/>Text/URL</TabsTrigger>
+                  <TabsTrigger value="email"><Mail/>Email</TabsTrigger>
+                  <TabsTrigger value="phone"><Phone/>Phone</TabsTrigger>
+                  <TabsTrigger value="wifi"><Wifi/>Wi-Fi</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="text" className="pt-4 space-y-4">
+                  <div className="space-y-2">
+                      <div className="flex justify-between items-center">
+                          <Label htmlFor="text-content">Content (URL, text, etc.)</Label>
+                          <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+                            <DialogTrigger asChild>
+                              <Button variant="ghost" size="sm" className="text-sm">
+                                <Wand2 />
+                                Suggest with AI
                               </Button>
-                            )}
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[425px]">
+                              <DialogHeader>
+                                <DialogTitle>Suggest Content with AI</DialogTitle>
+                                <DialogDescription>
+                                  Describe what you want your QR code to be for, and we'll suggest some content.
+                                </DialogDescription>
+                              </DialogHeader>
+                              <div className="grid gap-4 py-4">
+                                <Textarea
+                                  id="ai-prompt"
+                                  placeholder="e.g., A link to my personal portfolio website"
+                                  value={aiPrompt}
+                                  onChange={(e) => setAiPrompt(e.target.value)}
+                                  className="col-span-3"
+                                />
+                              </div>
+                              {aiSuggestion && (
+                                <Card>
+                                  <CardHeader className="p-4">
+                                    <CardTitle className="text-base">Suggested Content</CardTitle>
+                                  </CardHeader>
+                                  <CardContent className="p-4 pt-0">
+                                    <p className="text-sm bg-muted p-3 rounded-md break-all">{aiSuggestion}</p>
+                                  </CardContent>
+                                </Card>
+                              )}
+                              <DialogFooter>
+                                {aiSuggestion ? (
+                                  <Button onClick={handleUseSuggestion} className="w-full">Use this suggestion</Button>
+                                ) : (
+                                  <Button onClick={handleAiSuggest} disabled={isSuggesting || !aiPrompt} className="w-full">
+                                    {isSuggesting && <Loader2 className="animate-spin" />}
+                                    Generate Suggestion
+                                  </Button>
+                                )}
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                      </div>
+                      <Input id="text-content" placeholder="e.g., https://example.com" value={textContent} onChange={(e) => setTextContent(e.target.value)} />
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="email" className="pt-4 space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="email-address">Email Address</Label>
+                        <Input id="email-address" type="email" placeholder="e.g., you@example.com" value={emailAddress} onChange={(e) => setEmailAddress(e.target.value)} />
                     </div>
-                    <FormControl>
-                      <Input placeholder="e.g., https://example.com" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                    <div className="space-y-2">
+                        <Label htmlFor="email-subject">Subject</Label>
+                        <Input id="email-subject" placeholder="e.g., Inquiry from QR Code" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="email-body">Message</Label>
+                        <Textarea id="email-body" placeholder="e.g., Hello, I scanned your QR code and..." value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
+                    </div>
+                </TabsContent>
+                
+                <TabsContent value="phone" className="pt-4 space-y-4">
+                     <div className="space-y-2">
+                        <Label htmlFor="phone-number">Phone Number</Label>
+                        <Input id="phone-number" type="tel" placeholder="e.g., +1234567890" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+                    </div>
+                </TabsContent>
+                
+                <TabsContent value="wifi" className="pt-4 space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="wifi-ssid">Network Name (SSID)</Label>
+                        <Input id="wifi-ssid" placeholder="e.g., MyHomeNetwork" value={wifiSsid} onChange={(e) => setWifiSsid(e.target.value)} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="wifi-password">Password</Label>
+                            <Input id="wifi-password" type="password" placeholder="e.g., s3cr3tp@ssw0rd" value={wifiPassword} onChange={(e) => setWifiPassword(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="wifi-encryption">Encryption</Label>
+                            <Select value={wifiEncryption} onValueChange={setWifiEncryption}>
+                                <SelectTrigger id="wifi-encryption">
+                                    <SelectValue placeholder="Select encryption" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="WPA">WPA/WPA2</SelectItem>
+                                    <SelectItem value="WEP">WEP</SelectItem>
+                                    <SelectItem value="nopass">None</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </TabsContent>
+              </Tabs>
+
+              <Separator />
 
               <div className="space-y-4">
                  <div className="flex justify-between items-center">
@@ -425,8 +508,8 @@ export function QRCodeGenerator() {
                       </Dialog>
                  </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FormItem>
-                        <FormLabel>Size ({size}px)</FormLabel>
+                    <div className="space-y-2">
+                        <Label>Size ({size}px)</Label>
                         <Slider
                         defaultValue={[size]}
                         max={1024}
@@ -434,13 +517,13 @@ export function QRCodeGenerator() {
                         step={8}
                         onValueChange={(value) => setSize(value[0])}
                         />
-                    </FormItem>
-                    <FormItem>
-                        <FormLabel>Foreground Color</FormLabel>
+                    </div>
+                    <div className="space-y-2">
+                        <Label>Foreground Color</Label>
                          <div className="relative flex items-center">
                             <Input type="color" value={fgColor} onChange={(e) => setFgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
                         </div>
-                    </FormItem>
+                    </div>
                 </div>
                  <div className="space-y-2">
                     <Label>Background</Label>
@@ -450,26 +533,26 @@ export function QRCodeGenerator() {
                             <TabsTrigger value="gradient">Gradient</TabsTrigger>
                         </TabsList>
                         <TabsContent value="solid" className="pt-4">
-                             <FormItem>
-                                <FormLabel>Background Color</FormLabel>
+                             <div className="space-y-2">
+                                <Label>Background Color</Label>
                                 <div className="relative flex items-center">
                                     <Input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
                                 </div>
-                            </FormItem>
+                            </div>
                         </TabsContent>
                         <TabsContent value="gradient" className="pt-4 space-y-4">
                             <div className="grid grid-cols-2 gap-4">
-                                <FormItem>
-                                    <FormLabel>From</FormLabel>
+                                <div className="space-y-2">
+                                    <Label>From</Label>
                                      <Input type="color" value={gradientStart} onChange={(e) => setGradientStart(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
-                                </FormItem>
-                                 <FormItem>
-                                    <FormLabel>To</FormLabel>
+                                </div>
+                                 <div className="space-y-2">
+                                    <Label>To</Label>
                                      <Input type="color" value={gradientEnd} onChange={(e) => setGradientEnd(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
-                                </FormItem>
+                                </div>
                             </div>
-                            <FormItem>
-                                <FormLabel>Direction</FormLabel>
+                            <div className="space-y-2">
+                                <Label>Direction</Label>
                                  <Select value={gradientDirection} onValueChange={setGradientDirection}>
                                     <SelectTrigger>
                                         <SelectValue placeholder="Select a direction" />
@@ -485,7 +568,7 @@ export function QRCodeGenerator() {
                                         <SelectItem value="to top left">To Top Left</SelectItem>
                                     </SelectContent>
                                 </Select>
-                            </FormItem>
+                            </div>
                         </TabsContent>
                     </Tabs>
                 </div>
@@ -499,34 +582,34 @@ export function QRCodeGenerator() {
                   </div>
                   {addText && (
                     <div className="space-y-4 rounded-md border p-4">
-                      <FormItem>
-                        <FormLabel>Text</FormLabel>
+                      <div className="space-y-2">
+                        <Label>Text</Label>
                         <Input
                           value={logoText}
                           onChange={(e) => setLogoText(e.target.value)}
                           placeholder="e.g., Your Brand"
                           maxLength={20}
                         />
-                      </FormItem>
+                      </div>
                       <div className="grid grid-cols-2 gap-4">
-                        <FormItem>
-                          <FormLabel>Text Color</FormLabel>
+                        <div className="space-y-2">
+                          <Label>Text Color</Label>
                           <Input
                             type="color"
                             value={logoTextColor}
                             onChange={(e) => setLogoTextColor(e.target.value)}
                             className="w-full p-0 h-10 border-none cursor-pointer"
                           />
-                        </FormItem>
-                        <FormItem>
-                          <FormLabel>Background Color</FormLabel>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Background Color</Label>
                           <Input
                             type="color"
                             value={logoBgColor}
                             onChange={(e) => setLogoBgColor(e.target.value)}
                             className="w-full p-0 h-10 border-none cursor-pointer"
                           />
-                        </FormItem>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -535,12 +618,10 @@ export function QRCodeGenerator() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full">
+              <Button onClick={handleGenerate} className="w-full">
                 Generate QR Code
               </Button>
             </CardFooter>
-          </form>
-        </Form>
       </Card>
 
       <div className={cn("lg:col-span-2 transition-all duration-500", showQr ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none")}>
