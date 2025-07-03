@@ -3,7 +3,7 @@ import './globals.css';
 import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata: Metadata = {
-  title: 'QRCode Swift',
+  title: "Jaid's QR",
   description: 'Created by Jaid Bukhari',
 };
 
