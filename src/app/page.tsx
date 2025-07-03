@@ -12,10 +12,10 @@ export default function Home() {
         <div className="w-full max-w-6xl">
           <header className="mb-8 text-center md:mb-12">
             <h1 className="font-headline text-4xl font-bold sm:text-5xl md:text-6xl text-gradient">
-              your QR
+              QRCode Swift
             </h1>
             <p className="mt-2 text-lg text-muted-foreground sm:mt-3 sm:text-xl">
-              Created by Jaid Bukhari
+              Generate and Scan QR Codes Effortlessly. Created by Jaid Bukhari.
             </p>
           </header>
           <QRCodeGenerator />
