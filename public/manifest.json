@@ -1,0 +1,23 @@
+{
+  "name": "Jaid's QR",
+  "short_name": "Jaid's QR",
+  "description": "Generate and Scan QR Codes Effortlessly. Created by Jaid Bukhari.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1B1A1D",
+  "theme_color": "#6B40D8",
+  "icons": [
+    {
+      "src": "https://placehold.co/192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://placehold.co/512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
