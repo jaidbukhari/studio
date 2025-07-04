@@ -139,7 +139,7 @@ export function QRCodeGenerator() {
   
   const qrWrapperStyle = React.useMemo(() => {
     if (bgMode === "gradient") {
-        return { backgroundImage: `linear-gradient(${gradientDirection}, ${gradientStart}, ${gradientEnd})` };
+        return { backgroundImage: `linear-gradient(${gradientDirection}, ${gradientStart}, ${end})` };
     }
     return { backgroundColor: bgColor };
   }, [bgMode, gradientDirection, gradientStart, gradientEnd, bgColor]);
@@ -227,37 +227,60 @@ export function QRCodeGenerator() {
   }, [isColorAiDialogOpen]);
 
   React.useEffect(() => {
-    const canvas = qrCodeRef.current?.querySelector("canvas");
+    // This effect draws the text overlay on the QR code canvas.
+    // It's designed to be smart and avoid making the QR code unscannable.
+    const canvas = qrCodeRef.current?.querySelector('canvas');
     if (!addText || !logoText || !canvas) {
       return;
     }
 
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext('2d');
     if (ctx) {
-      const dpr = window.devicePixelRatio || 1;
-      const fontSize = 16 * dpr;
-      const padding = 5 * dpr;
+      const canvasSize = canvas.width;
+      // The logo/text should not cover more than ~30% of the QR code area
+      // to ensure scannability with high error correction.
+      const maxLogoSize = canvasSize * 0.3;
+      
+      let fontSize = 20; // Start with a base font size
       ctx.font = `bold ${fontSize}px sans-serif`;
+      let textMetrics = ctx.measureText(logoText);
 
-      const textMetrics = ctx.measureText(logoText);
+      // Dynamically reduce font size until the text fits within the allowed block.
+      while (textMetrics.width > maxLogoSize && fontSize > 8) {
+          fontSize--;
+          ctx.font = `bold ${fontSize}px sans-serif`;
+          textMetrics = ctx.measureText(logoText);
+      }
+
+      const padding = 5;
       const textWidth = textMetrics.width;
-      const textHeight = fontSize;
+      const textHeight = fontSize; // Approximate height
 
       const rectWidth = textWidth + padding * 2;
-      const rectHeight = textHeight + padding;
+      const rectHeight = textHeight + padding * 2;
       
-      const centerX = canvas.width / 2;
-      const centerY = canvas.height / 2;
+      const centerX = canvasSize / 2;
+      const centerY = canvasSize / 2;
       
       const rectX = centerX - rectWidth / 2;
       const rectY = centerY - rectHeight / 2;
       
+      // Draw a rounded rectangle behind the text for better visibility.
       ctx.fillStyle = logoBgColor;
-      ctx.fillRect(rectX, rectY, rectWidth, rectHeight);
+      ctx.beginPath();
+      // The `roundRect` function is well-supported in modern browsers.
+      if (ctx.roundRect) {
+        ctx.roundRect(rectX, rectY, rectWidth, rectHeight, 4);
+      } else {
+        // Fallback for older browsers
+        ctx.rect(rectX, rectY, rectWidth, rectHeight);
+      }
+      ctx.fill();
       
+      // Draw the text on top.
       ctx.fillStyle = logoTextColor;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillText(logoText, centerX, centerY);
     }
   }, [qrKey, addText, logoText, logoTextColor, logoBgColor]);
@@ -881,3 +904,5 @@ export function QRCodeGenerator() {
     </Tabs>
   );
 }
+
+    
