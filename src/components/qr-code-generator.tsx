@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Camera, Copy, Download, Link, Loader2, Mail, Palette, Phone, RefreshCcw, Share2, Wand2, Wifi } from "lucide-react";
+import { Camera, Copy, Download, ImageUp, Link, Loader2, Mail, Palette, Phone, RefreshCcw, Share2, Wand2, Wifi } from "lucide-react";
 import jsQR from "jsqr";
 import { QRCodeCanvas } from "qrcode.react";
 import * as React from "react";
@@ -105,6 +105,7 @@ export function QRCodeGenerator() {
   // Scanner State
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [scannedData, setScannedData] = React.useState<string | null>(null);
   const [hasCameraPermission, setHasCameraPermission] = React.useState<boolean | null>(null);
 
@@ -317,7 +318,7 @@ export function QRCodeGenerator() {
 
   // Scanner Logic
   React.useEffect(() => {
-    if (mainTab !== 'scan') {
+    if (mainTab !== 'scan' || scannedData) {
         if (videoRef.current && videoRef.current.srcObject) {
             (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
             videoRef.current.srcObject = null;
@@ -350,7 +351,7 @@ export function QRCodeGenerator() {
             (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
         }
     };
-  }, [mainTab, toast]);
+  }, [mainTab, toast, scannedData]);
 
   React.useEffect(() => {
     if (mainTab !== 'scan' || !hasCameraPermission || scannedData) return;
@@ -397,6 +398,65 @@ export function QRCodeGenerator() {
   const handleRescan = () => {
     setScannedData(null);
   };
+
+  const handleGalleryScanClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const imageUrl = e.target?.result as string;
+      if (!imageUrl) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not read file.' });
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        if (canvasRef.current) {
+          const canvas = canvasRef.current;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img, 0, 0, img.width, img.height);
+            const imageData = ctx.getImageData(0, 0, img.width, img.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+              inversionAttempts: 'dontInvert',
+            });
+            if (code?.data) {
+              setScannedData(code.data);
+            } else {
+              toast({
+                variant: 'destructive',
+                title: 'No QR Code Found',
+                description: 'Could not find a QR code in the selected image.',
+              });
+            }
+          }
+        }
+      };
+      img.onerror = () => {
+        toast({ variant: 'destructive', title: 'Error', description: 'The selected file is not a valid image.' });
+      };
+      img.src = imageUrl;
+    };
+    reader.onerror = () => {
+        toast({ variant: 'destructive', title: 'Error', description: 'Failed to read the file.' });
+    }
+    reader.readAsDataURL(file);
+
+    if (event.target) {
+      event.target.value = '';
+    }
+  };
+
 
   const showQr = generatedContent.trim().length > 0;
 
@@ -736,15 +796,15 @@ export function QRCodeGenerator() {
             <Card className="max-w-3xl mx-auto">
                 <CardHeader>
                     <CardTitle>Scan QR Code</CardTitle>
-                    <CardDescription>Point your camera at a QR code to scan it.</CardDescription>
+                    <CardDescription>Point your camera at a QR code to scan it, or upload an image.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="flex flex-col items-center gap-4">
-                        {hasCameraPermission === false && (
+                        {hasCameraPermission === false && !scannedData && (
                             <Alert variant="destructive" className="w-full">
                                 <AlertTitle>Camera Access Denied</AlertTitle>
                                 <AlertDescription>
-                                    Please enable camera permissions in your browser settings to scan QR codes.
+                                    Please enable camera permissions to use the live scanner, or upload an image.
                                 </AlertDescription>
                             </Alert>
                         )}
@@ -769,18 +829,33 @@ export function QRCodeGenerator() {
                                 </Card>
                             </div>
                         ) : (
-                             <div className="w-full max-w-md relative aspect-video overflow-hidden rounded-md bg-muted">
-                                <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
-                                {hasCameraPermission === true &&
-                                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                        <div className="w-60 h-60 border-4 border-white/50 rounded-lg shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]" />
+                             <div className="w-full flex flex-col items-center gap-4">
+                                <div className="w-full max-w-md relative aspect-video overflow-hidden rounded-md bg-muted">
+                                    <video ref={videoRef} className="w-full h-full object-cover" autoPlay playsInline muted />
+                                    {hasCameraPermission === true &&
+                                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                            <div className="w-60 h-60 border-4 border-white/50 rounded-lg shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]" />
+                                        </div>
+                                    }
+                                    {hasCameraPermission === null && (
+                                        <div className="absolute inset-0 flex items-center justify-center bg-background/80">
+                                            <Loader2 className="animate-spin text-primary" size={48} />
+                                        </div>
+                                    )}
+                                </div>
+                                
+                                <div className="w-full max-w-md flex flex-col items-center gap-2">
+                                    <div className="flex items-center gap-2 w-full">
+                                        <Separator className="flex-1" />
+                                        <span className="text-xs text-muted-foreground">OR</span>
+                                        <Separator className="flex-1" />
                                     </div>
-                                }
-                                {hasCameraPermission === null && (
-                                    <div className="absolute inset-0 flex items-center justify-center bg-background/80">
-                                        <Loader2 className="animate-spin text-primary" size={48} />
-                                    </div>
-                                )}
+                                    <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/*" className="hidden" />
+                                    <Button onClick={handleGalleryScanClick} variant="secondary" className="w-full">
+                                        <ImageUp />
+                                        Scan from Image
+                                    </Button>
+                                </div>
                             </div>
                         )}
                         <canvas ref={canvasRef} className="hidden" />
