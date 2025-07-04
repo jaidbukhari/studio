@@ -281,7 +281,7 @@ export function QRCodeGenerator() {
         description: "Could not download QR Code.",
       });
     }
-  }, []);
+  }, [toast]);
   
   const handleShare = React.useCallback(async () => {
     const canvas = qrCodeRef.current?.querySelector("canvas");
@@ -318,82 +318,97 @@ export function QRCodeGenerator() {
 
   // Scanner Logic
   React.useEffect(() => {
-    if (mainTab !== 'scan' || scannedData) {
-        if (videoRef.current && videoRef.current.srcObject) {
-            (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-            videoRef.current.srcObject = null;
+    // This effect manages the camera stream.
+    // It starts the camera when the user switches to the 'scan' tab and stops it otherwise.
+    if (mainTab === 'scan' && !scannedData) {
+      let isCancelled = false;
+      const getCameraPermission = async () => {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          if (!isCancelled) {
+            setHasCameraPermission(true);
+            if (videoRef.current) {
+              videoRef.current.srcObject = stream;
+            }
+          }
+        } catch (error) {
+          if (!isCancelled) {
+            console.error('Error accessing camera:', error);
+            setHasCameraPermission(false);
+            toast({
+              variant: 'destructive',
+              title: 'Camera Access Denied',
+              description: 'Please enable camera permissions in your browser settings to use this app.',
+            });
+          }
         }
-        return;
+      };
+      getCameraPermission();
+      
+      return () => {
+        isCancelled = true;
+        if (videoRef.current?.srcObject) {
+          (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
+          videoRef.current.srcObject = null;
+        }
+      };
+    } else {
+      // Ensure camera is off if not on scan tab or if data is scanned
+       if (videoRef.current?.srcObject) {
+          (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
+          videoRef.current.srcObject = null;
+        }
     }
-
-    const getCameraPermission = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        setHasCameraPermission(true);
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      } catch (error) {
-        console.error('Error accessing camera:', error);
-        setHasCameraPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Camera Access Denied',
-          description: 'Please enable camera permissions in your browser settings to use this app.',
-        });
-      }
-    };
-
-    getCameraPermission();
-
-    return () => {
-        if (videoRef.current && videoRef.current.srcObject) {
-            (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-        }
-    };
-  }, [mainTab, toast, scannedData]);
+  }, [mainTab, scannedData, toast]);
 
   React.useEffect(() => {
-    if (mainTab !== 'scan' || !hasCameraPermission || scannedData) return;
+    // This effect manages the scanning loop.
+    // It runs when the camera is active and continuously checks for QR codes.
+    if (mainTab !== 'scan' || !hasCameraPermission || scannedData) {
+      return;
+    }
 
     let animationFrameId: number;
-
     const tick = () => {
-        if (videoRef.current && videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA && canvasRef.current) {
-            const video = videoRef.current;
-            const canvas = canvasRef.current;
-            const ctx = canvas.getContext('2d');
+      if (videoRef.current?.readyState === videoRef.current.HAVE_ENOUGH_DATA && canvasRef.current) {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
 
-            if (ctx) {
-                canvas.height = video.videoHeight;
-                canvas.width = video.videoWidth;
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, imageData.width, imageData.height, {
-                    inversionAttempts: "dontInvert",
-                });
-
-                if (code && code.data) {
-                    setScannedData(code.data);
-                }
+        if (ctx) {
+          canvas.height = video.videoHeight;
+          canvas.width = video.videoWidth;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          try {
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+              inversionAttempts: "dontInvert",
+            });
+            if (code?.data) {
+              setScannedData(code.data);
             }
+          } catch(e) {
+            // jsQR can throw errors, we don't want to crash the app
+            console.error(e);
+          }
         }
-        animationFrameId = requestAnimationFrame(tick);
+      }
+      animationFrameId = requestAnimationFrame(tick);
     };
 
     animationFrameId = requestAnimationFrame(tick);
 
     return () => {
-        cancelAnimationFrame(animationFrameId);
+      cancelAnimationFrame(animationFrameId);
     };
   }, [mainTab, hasCameraPermission, scannedData]);
 
-  const handleCopyScannedData = () => {
+  const handleCopyScannedData = React.useCallback(() => {
     if (scannedData) {
         navigator.clipboard.writeText(scannedData);
         toast({ title: "Copied!", description: "Scanned data copied to clipboard." });
     }
-  };
+  }, [scannedData, toast]);
 
   const handleRescan = () => {
     setScannedData(null);
