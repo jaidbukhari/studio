@@ -51,9 +51,22 @@ import { cn } from "@/lib/utils";
 
 // A small helper component to make color pickers look nicer.
 const ColorInput = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => (
-    <div className="relative flex items-center">
-        <Input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="w-full p-0 h-10 border-none cursor-pointer" />
-        <div className="absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none font-mono text-sm text-foreground/50">{value.toUpperCase()}</div>
+    <div className="relative h-10 w-full">
+        <input
+            type="color"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            // Visually hide the input but keep it accessible
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        />
+        <div 
+            className="flex items-center h-full w-full rounded-md border border-input px-3 py-2 text-sm pointer-events-none"
+            style={{ backgroundColor: value }}
+        >
+            <span className="font-mono text-white mix-blend-difference">
+                {value.toUpperCase()}
+            </span>
+        </div>
     </div>
 );
 
@@ -139,7 +152,7 @@ export function QRCodeGenerator() {
   
   const qrWrapperStyle = React.useMemo(() => {
     if (bgMode === "gradient") {
-        return { backgroundImage: `linear-gradient(${gradientDirection}, ${gradientStart}, ${end})` };
+        return { backgroundImage: `linear-gradient(${gradientDirection}, ${gradientStart}, ${gradientEnd})` };
     }
     return { backgroundColor: bgColor };
   }, [bgMode, gradientDirection, gradientStart, gradientEnd, bgColor]);
@@ -904,5 +917,3 @@ export function QRCodeGenerator() {
     </Tabs>
   );
 }
-
-    
