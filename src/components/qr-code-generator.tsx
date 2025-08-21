@@ -255,13 +255,13 @@ export function QRCodeGenerator() {
       const maxLogoSize = canvasSize * 0.3;
       
       let fontSize = 20; // Start with a base font size
-      ctx.font = `bold ${fontSize}px sans-serif`;
+      ctx.font = `bold ${fontSize}px Inter, sans-serif`;
       let textMetrics = ctx.measureText(logoText);
 
       // Dynamically reduce font size until the text fits within the allowed block.
       while (textMetrics.width > maxLogoSize && fontSize > 8) {
           fontSize--;
-          ctx.font = `bold ${fontSize}px sans-serif`;
+          ctx.font = `bold ${fontSize}px Inter, sans-serif`;
           textMetrics = ctx.measureText(logoText);
       }
 
@@ -296,7 +296,7 @@ export function QRCodeGenerator() {
       ctx.textBaseline = 'middle';
       ctx.fillText(logoText, centerX, centerY);
     }
-  }, [qrKey, addText, logoText, logoTextColor, logoBgColor]);
+  }, [qrKey]);
 
 
   const handleDownload = React.useCallback(() => {
