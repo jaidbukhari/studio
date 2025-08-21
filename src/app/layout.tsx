@@ -3,7 +3,7 @@ import './globals.css';
 import { ThemeProvider } from "@/components/theme-provider";
 
 export const metadata: Metadata = {
-  title: "Jaid's QR",
+  title: "QR COAD SWIFT",
   description: 'Created by Jaid Bukhari',
 };
 
@@ -15,10 +15,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="application-name" content="Jaid's QR" />
+        <meta name="application-name" content="QR COAD SWIFT" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="Jaid's QR" />
+        <meta name="apple-mobile-web-app-title" content="QR COAD SWIFT" />
         <meta name="format-detection" content="telephone=no" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="theme-color" content="#1B1A1D" />

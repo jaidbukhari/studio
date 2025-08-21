@@ -12,7 +12,7 @@ export default function Home() {
         <div className="w-full max-w-6xl">
           <header className="mb-8 text-center md:mb-12">
             <h1 className="font-headline text-4xl font-bold sm:text-5xl md:text-6xl text-gradient">
-              Jaid's QR
+              QR COAD SWIFT
             </h1>
             <p className="mt-2 text-lg text-muted-foreground sm:mt-3 sm:text-xl">
               Generate and Scan QR Codes Effortlessly. Created by Jaid Bukhari.
