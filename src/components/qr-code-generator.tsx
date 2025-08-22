@@ -1,13 +1,14 @@
 
 "use client";
 
-import { Camera, Copy, Download, ImageUp, Link, Loader2, Mail, Palette, Phone, RefreshCcw, Share2, Wand2, Wifi } from "lucide-react";
+import { Camera, Copy, Download, Edit, ImageUp, Link, Loader2, Mail, Palette, Phone, RefreshCcw, Share2, Wand2, Wifi } from "lucide-react";
 import jsQR from "jsqr";
 import { QRCodeCanvas } from "qrcode.react";
 import * as React from "react";
 
 import { suggestColors } from "@/ai/flows/suggest-colors-flow";
 import { suggestContent } from "@/ai/flows/suggest-content-flow";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,7 +57,6 @@ const ColorInput = ({ value, onChange }: { value: string; onChange: (value: stri
             type="color"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            // Visually hide the input but keep it accessible
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
         <div 
@@ -91,18 +91,18 @@ export function QRCodeGenerator() {
 
   // Customization State
   const [size, setSize] = React.useState(256);
-  const [fgColor, setFgColor] = React.useState("#3b0764");
-  const [bgColor, setBgColor] = React.useState("#f4effc");
+  const [fgColor, setFgColor] = React.useState("#000000");
+  const [bgColor, setBgColor] = React.useState("#ffffff");
   
   const [bgMode, setBgMode] = React.useState<"solid" | "gradient">("solid");
-  const [gradientStart, setGradientStart] = React.useState("#f4effc");
-  const [gradientEnd, setGradientEnd] = React.useState("#e2d4f7");
+  const [gradientStart, setGradientStart] = React.useState("#ffffff");
+  const [gradientEnd, setGradientEnd] = React.useState("#f0f0f0");
   const [gradientDirection, setGradientDirection] = React.useState("to bottom right");
 
   const [addText, setAddText] = React.useState(false);
   const [logoText, setLogoText] = React.useState("your QR");
-  const [logoTextColor, setLogoTextColor] = React.useState("#ffffff");
-  const [logoBgColor, setLogoBgColor] = React.useState("#3b0764");
+  const [logoTextColor, setLogoTextColor] = React.useState("#000000");
+  const [logoBgColor, setLogoBgColor] = React.useState("#ffffff");
 
   // AI State
   const [isAiDialogOpen, setIsAiDialogOpen] = React.useState(false);
@@ -240,8 +240,6 @@ export function QRCodeGenerator() {
   }, [isColorAiDialogOpen]);
 
   React.useEffect(() => {
-    // This effect draws the text overlay on the QR code canvas.
-    // It's designed to be smart and avoid making the QR code unscannable.
     const canvas = qrCodeRef.current?.querySelector('canvas');
     if (!addText || !logoText || !canvas) {
       return;
@@ -250,15 +248,12 @@ export function QRCodeGenerator() {
     const ctx = canvas.getContext('2d');
     if (ctx) {
       const canvasSize = canvas.width;
-      // The logo/text should not cover more than ~30% of the QR code area
-      // to ensure scannability with high error correction.
       const maxLogoSize = canvasSize * 0.3;
       
-      let fontSize = 20; // Start with a base font size
+      let fontSize = 20; 
       ctx.font = `bold ${fontSize}px Inter, sans-serif`;
       let textMetrics = ctx.measureText(logoText);
 
-      // Dynamically reduce font size until the text fits within the allowed block.
       while (textMetrics.width > maxLogoSize && fontSize > 8) {
           fontSize--;
           ctx.font = `bold ${fontSize}px Inter, sans-serif`;
@@ -267,7 +262,7 @@ export function QRCodeGenerator() {
 
       const padding = 5;
       const textWidth = textMetrics.width;
-      const textHeight = fontSize; // Approximate height
+      const textHeight = fontSize;
 
       const rectWidth = textWidth + padding * 2;
       const rectHeight = textHeight + padding * 2;
@@ -278,25 +273,21 @@ export function QRCodeGenerator() {
       const rectX = centerX - rectWidth / 2;
       const rectY = centerY - rectHeight / 2;
       
-      // Draw a rounded rectangle behind the text for better visibility.
       ctx.fillStyle = logoBgColor;
       ctx.beginPath();
-      // The `roundRect` function is well-supported in modern browsers.
       if (ctx.roundRect) {
         ctx.roundRect(rectX, rectY, rectWidth, rectHeight, 4);
       } else {
-        // Fallback for older browsers
         ctx.rect(rectX, rectY, rectWidth, rectHeight);
       }
       ctx.fill();
       
-      // Draw the text on top.
       ctx.fillStyle = logoTextColor;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(logoText, centerX, centerY);
     }
-  }, [qrKey]);
+  }, [qrKey, addText, logoText, logoBgColor, logoTextColor]);
 
 
   const handleDownload = React.useCallback(() => {
@@ -354,52 +345,46 @@ export function QRCodeGenerator() {
 
   // Scanner Logic
   React.useEffect(() => {
-    // This effect manages the camera stream.
-    // It starts the camera when the user switches to the 'scan' tab and stops it otherwise.
-    if (mainTab === 'scan' && !scannedData) {
-      let isCancelled = false;
-      const getCameraPermission = async () => {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-          if (!isCancelled) {
-            setHasCameraPermission(true);
-            if (videoRef.current) {
-              videoRef.current.srcObject = stream;
-            }
-          }
-        } catch (error) {
-          if (!isCancelled) {
-            console.error('Error accessing camera:', error);
-            setHasCameraPermission(false);
-            toast({
-              variant: 'destructive',
-              title: 'Camera Access Denied',
-              description: 'Please enable camera permissions in your browser settings to use this app.',
-            });
-          }
+    if (mainTab !== 'scan') return;
+
+    let stream: MediaStream | null = null;
+    let isCancelled = false;
+
+    const startCamera = async () => {
+      if (scannedData) return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (!isCancelled && videoRef.current) {
+          setHasCameraPermission(true);
+          videoRef.current.srcObject = stream;
         }
-      };
-      getCameraPermission();
-      
-      return () => {
-        isCancelled = true;
-        if (videoRef.current?.srcObject) {
-          (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-          videoRef.current.srcObject = null;
+      } catch (error) {
+        if (!isCancelled) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings.',
+          });
         }
-      };
-    } else {
-      // Ensure camera is off if not on scan tab or if data is scanned
-       if (videoRef.current?.srcObject) {
-          (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
-          videoRef.current.srcObject = null;
-        }
-    }
+      }
+    };
+    startCamera();
+
+    return () => {
+      isCancelled = true;
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+    };
   }, [mainTab, scannedData, toast]);
 
+
   React.useEffect(() => {
-    // This effect manages the scanning loop.
-    // It runs when the camera is active and continuously checks for QR codes.
     if (mainTab !== 'scan' || !hasCameraPermission || scannedData) {
       return;
     }
@@ -424,7 +409,6 @@ export function QRCodeGenerator() {
               setScannedData(code.data);
             }
           } catch(e) {
-            // jsQR can throw errors, we don't want to crash the app
             console.error(e);
           }
         }
@@ -520,327 +504,337 @@ export function QRCodeGenerator() {
             </TabsList>
         </div>
 
-        <TabsContent value="create">
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
-              <Card className="lg:col-span-3">
-                    <CardHeader>
-                      <CardTitle>Create Your QR Code</CardTitle>
-                      <CardDescription>
-                        Enter your content and customize the design. Your QR code will update automatically.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
-                          <TabsTrigger value="text"><Link/>Text/URL</TabsTrigger>
-                          <TabsTrigger value="email"><Mail/>Email</TabsTrigger>
-                          <TabsTrigger value="phone"><Phone/>Phone</TabsTrigger>
-                          <TabsTrigger value="wifi"><Wifi/>Wi-Fi</TabsTrigger>
-                        </TabsList>
-                        
-                        <TabsContent value="text" className="pt-4 space-y-4">
-                          <div className="space-y-2">
-                              <div className="flex justify-between items-center">
-                                  <Label htmlFor="text-content">Content (URL, text, etc.)</Label>
-                                  <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
-                                    <DialogTrigger asChild>
-                                      <Button variant="ghost" size="sm" className="text-sm">
-                                        <Wand2 />
-                                        Suggest with AI
-                                      </Button>
-                                    </DialogTrigger>
-                                    <DialogContent className="sm:max-w-[425px]">
-                                      <DialogHeader>
-                                        <DialogTitle>Suggest Content with AI</DialogTitle>
-                                        <DialogDescription>
-                                          Describe what you want your QR code to be for, and we'll suggest some content.
-                                        </DialogDescription>
-                                      </DialogHeader>
-                                      <div className="grid gap-4 py-4">
-                                        <Textarea
-                                          id="ai-prompt"
-                                          placeholder="e.g., A link to my personal portfolio website"
-                                          value={aiPrompt}
-                                          onChange={(e) => setAiPrompt(e.target.value)}
-                                          className="col-span-3"
-                                        />
-                                      </div>
-                                      {aiSuggestion && (
-                                        <Card>
-                                          <CardHeader className="p-4">
-                                            <CardTitle className="text-base">Suggested Content</CardTitle>
-                                          </CardHeader>
-                                          <CardContent className="p-4 pt-0">
-                                            <p className="text-sm bg-muted p-3 rounded-md break-all">{aiSuggestion}</p>
-                                          </CardContent>
-                                        </Card>
-                                      )}
-                                      <DialogFooter>
-                                        {aiSuggestion ? (
-                                          <Button onClick={handleUseSuggestion} className="w-full">Use this suggestion</Button>
-                                        ) : (
-                                          <Button onClick={handleAiSuggest} disabled={isSuggesting || !aiPrompt} className="w-full">
-                                            {isSuggesting && <Loader2 className="animate-spin" />}
-                                            Generate Suggestion
-                                          </Button>
-                                        )}
-                                      </DialogFooter>
-                                    </DialogContent>
-                                  </Dialog>
-                              </div>
-                              <Input id="text-content" placeholder="e.g., https://example.com" value={textContent} onChange={(e) => setTextContent(e.target.value)} />
+        <TabsContent value="create" className="space-y-6">
+            <Card className="border-0 shadow-none">
+                <CardContent className="p-0">
+                  {showQr ? (
+                      <div ref={qrCodeRef} className="p-4 rounded-lg shadow-inner border flex items-center justify-center" style={qrWrapperStyle} data-ai-hint="qr code">
+                          <QRCodeCanvas
+                          key={qrKey}
+                          value={generatedContent}
+                          size={size}
+                          bgColor={bgMode === 'gradient' ? 'transparent' : bgColor}
+                          fgColor={fgColor}
+                          level={"H"}
+                          includeMargin={true}
+                          />
+                      </div>
+                  ) : (
+                      <div className="w-full aspect-square flex items-center justify-center bg-muted/50 rounded-lg">
+                          <div className="text-center text-muted-foreground">
+                              <p>Enter content to generate</p>
+                              <p>your QR code</p>
                           </div>
-                        </TabsContent>
+                      </div>
+                  )}
+                </CardContent>
+            </Card>
 
-                        <TabsContent value="email" className="pt-4 space-y-4">
+            <Accordion type="single" collapsible className="w-full space-y-4" defaultValue="content">
+              <AccordionItem value="content" className="border rounded-lg">
+                <AccordionTrigger className="px-4 text-base font-semibold">
+                  <div className="flex items-center gap-3">
+                    <Edit />
+                    Edit Content
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="p-4 border-t">
+                  <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                    <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+                      <TabsTrigger value="text"><Link/>Text/URL</TabsTrigger>
+                      <TabsTrigger value="email"><Mail/>Email</TabsTrigger>
+                      <TabsTrigger value="phone"><Phone/>Phone</TabsTrigger>
+                      <TabsTrigger value="wifi"><Wifi/>Wi-Fi</TabsTrigger>
+                    </TabsList>
+                    
+                    <TabsContent value="text" className="pt-4 space-y-4">
+                      <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                              <Label htmlFor="text-content">Content (URL, text, etc.)</Label>
+                              <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+                                <DialogTrigger asChild>
+                                  <Button variant="ghost" size="sm" className="text-sm">
+                                    <Wand2 />
+                                    AI
+                                  </Button>
+                                </DialogTrigger>
+                                <DialogContent className="sm:max-w-[425px]">
+                                  <DialogHeader>
+                                    <DialogTitle>Suggest Content with AI</DialogTitle>
+                                    <DialogDescription>
+                                      Describe what you want your QR code to be for, and we'll suggest some content.
+                                    </DialogDescription>
+                                  </DialogHeader>
+                                  <div className="grid gap-4 py-4">
+                                    <Textarea
+                                      id="ai-prompt"
+                                      placeholder="e.g., A link to my personal portfolio website"
+                                      value={aiPrompt}
+                                      onChange={(e) => setAiPrompt(e.target.value)}
+                                      className="col-span-3"
+                                    />
+                                  </div>
+                                  {aiSuggestion && (
+                                    <Card>
+                                      <CardHeader className="p-4">
+                                        <CardTitle className="text-base">Suggested Content</CardTitle>
+                                      </CardHeader>
+                                      <CardContent className="p-4 pt-0">
+                                        <p className="text-sm bg-muted p-3 rounded-md break-all">{aiSuggestion}</p>
+                                      </CardContent>
+                                    </Card>
+                                  )}
+                                  <DialogFooter>
+                                    {aiSuggestion ? (
+                                      <Button onClick={handleUseSuggestion} className="w-full">Use this suggestion</Button>
+                                    ) : (
+                                      <Button onClick={handleAiSuggest} disabled={isSuggesting || !aiPrompt} className="w-full">
+                                        {isSuggesting && <Loader2 className="animate-spin" />}
+                                        Generate Suggestion
+                                      </Button>
+                                    )}
+                                  </DialogFooter>
+                                </DialogContent>
+                              </Dialog>
+                          </div>
+                          <Input id="text-content" placeholder="e.g., https://example.com" value={textContent} onChange={(e) => setTextContent(e.target.value)} />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="email" className="pt-4 space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="email-address">Email Address</Label>
+                            <Input id="email-address" type="email" placeholder="e.g., you@example.com" value={emailAddress} onChange={(e) => setEmailAddress(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="email-subject">Subject</Label>
+                            <Input id="email-subject" placeholder="e.g., Inquiry from QR Code" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="email-body">Message</Label>
+                            <Textarea id="email-body" placeholder="e.g., Hello, I scanned your QR code and..." value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
+                        </div>
+                    </TabsContent>
+                    
+                    <TabsContent value="phone" className="pt-4 space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="phone-number">Phone Number</Label>
+                            <Input id="phone-number" type="tel" placeholder="e.g., +1234567890" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+                        </div>
+                    </TabsContent>
+                    
+                    <TabsContent value="wifi" className="pt-4 space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="wifi-ssid">Network Name (SSID)</Label>
+                            <Input id="wifi-ssid" placeholder="e.g., MyHomeNetwork" value={wifiSsid} onChange={(e) => setWifiSsid(e.target.value)} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <Label htmlFor="email-address">Email Address</Label>
-                                <Input id="email-address" type="email" placeholder="e.g., you@example.com" value={emailAddress} onChange={(e) => setEmailAddress(e.target.value)} />
+                                <Label htmlFor="wifi-password">Password</Label>
+                                <Input id="wifi-password" type="password" placeholder="e.g., s3cr3tp@ssw0rd" value={wifiPassword} onChange={(e) => setWifiPassword(e.target.value)} />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="email-subject">Subject</Label>
-                                <Input id="email-subject" placeholder="e.g., Inquiry from QR Code" value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} />
+                                <Label htmlFor="wifi-encryption">Encryption</Label>
+                                <Select value={wifiEncryption} onValueChange={setWifiEncryption}>
+                                    <SelectTrigger id="wifi-encryption">
+                                        <SelectValue placeholder="Select encryption" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="WPA">WPA/WPA2</SelectItem>
+                                        <SelectItem value="WEP">WEP</SelectItem>
+                                        <SelectItem value="nopass">None</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="email-body">Message</Label>
-                                <Textarea id="email-body" placeholder="e.g., Hello, I scanned your QR code and..." value={emailBody} onChange={(e) => setEmailBody(e.target.value)} />
+                        </div>
+                    </TabsContent>
+                  </Tabs>
+                </AccordionContent>
+              </AccordionItem>
+
+              <AccordionItem value="customization" className="border rounded-lg">
+                <AccordionTrigger className="px-4 text-base font-semibold">
+                  <div className="flex items-center gap-3">
+                    <Palette />
+                    Change Design
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="p-4 border-t">
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center">
+                        <Label className="flex items-center gap-2">Customization</Label>
+                        <Dialog open={isColorAiDialogOpen} onOpenChange={setIsColorAiDialogOpen}>
+                            <DialogTrigger asChild>
+                            <Button variant="ghost" size="sm" className="text-sm">
+                                <Wand2 />
+                                Suggest Colors
+                            </Button>
+                            </DialogTrigger>
+                            <DialogContent className="sm:max-w-[425px]">
+                            <DialogHeader>
+                                <DialogTitle>Suggest Colors with AI</DialogTitle>
+                                <DialogDescription>
+                                    Describe a theme, and we'll suggest a color palette for your QR code.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="grid gap-4 py-4">
+                                <Textarea
+                                id="color-ai-prompt"
+                                placeholder='e.g., "playful and vibrant" or "elegant dark mode"'
+                                value={colorAiPrompt}
+                                onChange={(e) => setColorAiPrompt(e.target.value)}
+                                className="col-span-3"
+                                />
                             </div>
-                        </TabsContent>
-                        
-                        <TabsContent value="phone" className="pt-4 space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="phone-number">Phone Number</Label>
-                                <Input id="phone-number" type="tel" placeholder="e.g., +1234567890" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
-                            </div>
-                        </TabsContent>
-                        
-                        <TabsContent value="wifi" className="pt-4 space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="wifi-ssid">Network Name (SSID)</Label>
-                                <Input id="wifi-ssid" placeholder="e.g., MyHomeNetwork" value={wifiSsid} onChange={(e) => setWifiSsid(e.target.value)} />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            {aiSuggestedColors && (
+                                <Card>
+                                <CardHeader className="p-4">
+                                    <CardTitle className="text-base">Suggested Palette</CardTitle>
+                                </CardHeader>
+                                <CardContent className="p-4 pt-0 flex gap-4">
+                                    <div className="flex-1 text-center">
+                                        <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.fgColor }}></div>
+                                        <p className="text-sm mt-2 font-mono">{aiSuggestedColors.fgColor.toUpperCase()}</p>
+                                        <p className="text-xs text-muted-foreground">Foreground</p>
+                                    </div>
+                                    <div className="flex-1 text-center">
+                                        <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.bgColor }}></div>
+                                        <p className="text-sm mt-2 font-mono">{aiSuggestedColors.bgColor.toUpperCase()}</p>
+                                        <p className="text-xs text-muted-foreground">Background</p>
+                                    </div>
+                                </CardContent>
+                                </Card>
+                            )}
+                            <DialogFooter>
+                                {aiSuggestedColors ? (
+                                <Button onClick={handleUseSuggestedColors} className="w-full">Use these colors</Button>
+                                ) : (
+                                <Button onClick={handleColorAiSuggest} disabled={isSuggestingColors || !colorAiPrompt} className="w-full">
+                                    {isSuggestingColors && <Loader2 className="animate-spin" />}
+                                    Generate Colors
+                                </Button>
+                                )}
+                            </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                            <Label>Size ({size}px)</Label>
+                            <Slider
+                            defaultValue={[size]}
+                            max={1024}
+                            min={64}
+                            step={8}
+                            onValueChange={(value) => setSize(value[0])}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Foreground Color</Label>
+                            <ColorInput value={fgColor} onChange={setFgColor} />
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label>Background</Label>
+                        <Tabs value={bgMode} onValueChange={(value) => setBgMode(value as "solid" | "gradient")} className="w-full">
+                            <TabsList className="grid w-full grid-cols-2">
+                                <TabsTrigger value="solid">Solid</TabsTrigger>
+                                <TabsTrigger value="gradient">Gradient</TabsTrigger>
+                            </TabsList>
+                            <TabsContent value="solid" className="pt-4">
                                 <div className="space-y-2">
-                                    <Label htmlFor="wifi-password">Password</Label>
-                                    <Input id="wifi-password" type="password" placeholder="e.g., s3cr3tp@ssw0rd" value={wifiPassword} onChange={(e) => setWifiPassword(e.target.value)} />
+                                    <Label>Background Color</Label>
+                                    <ColorInput value={bgColor} onChange={setBgColor} />
+                                </div>
+                            </TabsContent>
+                            <TabsContent value="gradient" className="pt-4 space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label>From</Label>
+                                        <ColorInput value={gradientStart} onChange={setGradientStart} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>To</Label>
+                                        <ColorInput value={gradientEnd} onChange={setGradientEnd} />
+                                    </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="wifi-encryption">Encryption</Label>
-                                    <Select value={wifiEncryption} onValueChange={setWifiEncryption}>
-                                        <SelectTrigger id="wifi-encryption">
-                                            <SelectValue placeholder="Select encryption" />
+                                    <Label>Direction</Label>
+                                    <Select value={gradientDirection} onValueChange={setGradientDirection}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a direction" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="WPA">WPA/WPA2</SelectItem>
-                                            <SelectItem value="WEP">WEP</SelectItem>
-                                            <SelectItem value="nopass">None</SelectItem>
+                                            <SelectItem value="to bottom">To Bottom</SelectItem>
+                                            <SelectItem value="to top">To Top</SelectItem>
+                                            <SelectItem value="to left">To Left</SelectItem>
+                                            <SelectItem value="to right">To Right</SelectItem>
+                                            <SelectItem value="to bottom right">To Bottom Right</SelectItem>
+                                            <SelectItem value="to bottom left">To Bottom Left</SelectItem>
+                                            <SelectItem value="to top right">To Top Right</SelectItem>
+                                            <SelectItem value="to top left">To Top Left</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
-                            </div>
-                        </TabsContent>
-                      </Tabs>
+                            </TabsContent>
+                        </Tabs>
+                    </div>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
 
-                      <Separator />
-
-                      <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <Label className="flex items-center gap-2"><Palette/> Customization</Label>
-                            <Dialog open={isColorAiDialogOpen} onOpenChange={setIsColorAiDialogOpen}>
-                                <DialogTrigger asChild>
-                                <Button variant="ghost" size="sm" className="text-sm">
-                                    <Wand2 />
-                                    Suggest Colors
-                                </Button>
-                                </DialogTrigger>
-                                <DialogContent className="sm:max-w-[425px]">
-                                <DialogHeader>
-                                    <DialogTitle>Suggest Colors with AI</DialogTitle>
-                                    <DialogDescription>
-                                        Describe a theme, and we'll suggest a color palette for your QR code.
-                                    </DialogDescription>
-                                </DialogHeader>
-                                <div className="grid gap-4 py-4">
-                                    <Textarea
-                                    id="color-ai-prompt"
-                                    placeholder='e.g., "playful and vibrant" or "elegant dark mode"'
-                                    value={colorAiPrompt}
-                                    onChange={(e) => setColorAiPrompt(e.target.value)}
-                                    className="col-span-3"
-                                    />
-                                </div>
-                                {aiSuggestedColors && (
-                                    <Card>
-                                    <CardHeader className="p-4">
-                                        <CardTitle className="text-base">Suggested Palette</CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="p-4 pt-0 flex gap-4">
-                                        <div className="flex-1 text-center">
-                                            <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.fgColor }}></div>
-                                            <p className="text-sm mt-2 font-mono">{aiSuggestedColors.fgColor.toUpperCase()}</p>
-                                            <p className="text-xs text-muted-foreground">Foreground</p>
-                                        </div>
-                                        <div className="flex-1 text-center">
-                                            <div className="w-full h-16 rounded-md border" style={{ backgroundColor: aiSuggestedColors.bgColor }}></div>
-                                            <p className="text-sm mt-2 font-mono">{aiSuggestedColors.bgColor.toUpperCase()}</p>
-                                            <p className="text-xs text-muted-foreground">Background</p>
-                                        </div>
-                                    </CardContent>
-                                    </Card>
-                                )}
-                                <DialogFooter>
-                                    {aiSuggestedColors ? (
-                                    <Button onClick={handleUseSuggestedColors} className="w-full">Use these colors</Button>
-                                    ) : (
-                                    <Button onClick={handleColorAiSuggest} disabled={isSuggestingColors || !colorAiPrompt} className="w-full">
-                                        {isSuggestingColors && <Loader2 className="animate-spin" />}
-                                        Generate Colors
-                                    </Button>
-                                    )}
-                                </DialogFooter>
-                                </DialogContent>
-                            </Dialog>
-                        </div>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
-                                <Label>Size ({size}px)</Label>
-                                <Slider
-                                defaultValue={[size]}
-                                max={1024}
-                                min={64}
-                                step={8}
-                                onValueChange={(value) => setSize(value[0])}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Foreground Color</Label>
-                                <ColorInput value={fgColor} onChange={setFgColor} />
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            <Label>Background</Label>
-                            <Tabs value={bgMode} onValueChange={(value) => setBgMode(value as "solid" | "gradient")} className="w-full">
-                                <TabsList className="grid w-full grid-cols-2">
-                                    <TabsTrigger value="solid">Solid</TabsTrigger>
-                                    <TabsTrigger value="gradient">Gradient</TabsTrigger>
-                                </TabsList>
-                                <TabsContent value="solid" className="pt-4">
-                                    <div className="space-y-2">
-                                        <Label>Background Color</Label>
-                                        <ColorInput value={bgColor} onChange={setBgColor} />
-                                    </div>
-                                </TabsContent>
-                                <TabsContent value="gradient" className="pt-4 space-y-4">
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="space-y-2">
-                                            <Label>From</Label>
-                                            <ColorInput value={gradientStart} onChange={setGradientStart} />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label>To</Label>
-                                            <ColorInput value={gradientEnd} onChange={setGradientEnd} />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label>Direction</Label>
-                                        <Select value={gradientDirection} onValueChange={setGradientDirection}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select a direction" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="to bottom">To Bottom</SelectItem>
-                                                <SelectItem value="to top">To Top</SelectItem>
-                                                <SelectItem value="to left">To Left</SelectItem>
-                                                <SelectItem value="to right">To Right</SelectItem>
-                                                <SelectItem value="to bottom right">To Bottom Right</SelectItem>
-                                                <SelectItem value="to bottom left">To Bottom Left</SelectItem>
-                                                <SelectItem value="to top right">To Top Right</SelectItem>
-                                                <SelectItem value="to top left">To Top Left</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </TabsContent>
-                            </Tabs>
-                        </div>
-
-                        <Separator />
-
-                        <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                            <Label className="flex items-center gap-2">Logo Text</Label>
-                            <Switch checked={addText} onCheckedChange={setAddText} />
-                        </div>
-                        {addText && (
-                            <div className="space-y-4 rounded-md border p-4">
-                            <div className="space-y-2">
-                                <Label>Text</Label>
-                                <Input
-                                value={logoText}
-                                onChange={(e) => setLogoText(e.target.value)}
-                                placeholder="e.g., Your Brand"
-                                maxLength={20}
-                                />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                <Label>Text Color</Label>
-                                <ColorInput value={logoTextColor} onChange={setLogoTextColor} />
-                                </div>
-                                <div className="space-y-2">
-                                <Label>Background Color</Label>
-                                <ColorInput value={logoBgColor} onChange={setLogoBgColor} />
-                                </div>
-                            </div>
-                            </div>
-                        )}
-                        </div>
+              <AccordionItem value="logo" className="border rounded-lg">
+                <AccordionTrigger className="px-4 text-base font-semibold">
+                  <div className="flex items-center gap-3">
+                    <ImageUp />
+                    Add Logo / Text
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="p-4 border-t">
+                  <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                      <Label className="flex items-center gap-2">Logo Text</Label>
+                      <Switch checked={addText} onCheckedChange={setAddText} />
+                  </div>
+                  {addText && (
+                      <div className="space-y-4 rounded-md border p-4">
+                      <div className="space-y-2">
+                          <Label>Text</Label>
+                          <Input
+                          value={logoText}
+                          onChange={(e) => setLogoText(e.target.value)}
+                          placeholder="e.g., Your Brand"
+                          maxLength={20}
+                          />
                       </div>
-                    </CardContent>
-              </Card>
-
-              <div className={cn("lg:col-span-2 transition-all duration-500", showQr ? "opacity-100 scale-100" : "opacity-0 scale-95 pointer-events-none")}>
-                <Card className="sticky top-8">
-                    <CardHeader>
-                    <CardTitle>Your QR Code</CardTitle>
-                    <CardDescription>
-                        Ready to be scanned, downloaded, or shared.
-                    </CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex items-center justify-center p-6">
-                    {showQr ? (
-                        <div ref={qrCodeRef} className="p-4 rounded-lg shadow-inner border" style={qrWrapperStyle} data-ai-hint="qr code">
-                            <QRCodeCanvas
-                            key={qrKey}
-                            value={generatedContent}
-                            size={size}
-                            bgColor={bgMode === 'gradient' ? 'transparent' : bgColor}
-                            fgColor={fgColor}
-                            level={"H"}
-                            includeMargin={true}
-                            />
-                        </div>
-                    ) : (
-                        <div className="w-full aspect-square flex items-center justify-center bg-muted/50 rounded-lg">
-                            <div className="text-center text-muted-foreground">
-                                <p>Enter content to generate</p>
-                                <p>your QR code</p>
-                            </div>
-                        </div>
-                    )}
-                    </CardContent>
-                    <CardFooter className="flex-col sm:flex-row gap-2">
-                    <Button onClick={handleDownload} variant="secondary" className="w-full" disabled={!showQr}>
-                        <Download/>
-                        Download
-                    </Button>
-                    <Button onClick={handleShare} variant="secondary" className="w-full" disabled={!showQr}>
-                        <Share2/>
-                        Share
-                    </Button>
-                    </CardFooter>
-                </Card>
-              </div>
+                      <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                          <Label>Text Color</Label>
+                          <ColorInput value={logoTextColor} onChange={setLogoTextColor} />
+                          </div>
+                          <div className="space-y-2">
+                          <Label>Background Color</Label>
+                          <ColorInput value={logoBgColor} onChange={setLogoBgColor} />
+                          </div>
+                      </div>
+                      </div>
+                  )}
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <Button onClick={handleDownload} variant="secondary" className="w-full" disabled={!showQr}>
+                  <Download/>
+                  Download
+              </Button>
+              <Button onClick={handleShare} variant="secondary" className="w-full" disabled={!showQr}>
+                  <Share2/>
+                  Share
+              </Button>
             </div>
+            
         </TabsContent>
 
         <TabsContent value="scan">
