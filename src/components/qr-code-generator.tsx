@@ -1,7 +1,7 @@
 
 "use client";
 
-import { Camera, Copy, Download, Edit, ImageUp, Link, Loader2, Mail, Palette, Phone, RefreshCcw, Share2, Wand2, Wifi } from "lucide-react";
+import { Camera, Copy, CreditCard, Download, Edit, ImageUp, Link, Loader2, Mail, Palette, Phone, RefreshCcw, Share2, Wand2, Wifi } from "lucide-react";
 import jsQR from "jsqr";
 import { QRCodeCanvas } from "qrcode.react";
 import * as React from "react";
@@ -87,6 +87,8 @@ export function QRCodeGenerator() {
   const [wifiSsid, setWifiSsid] = React.useState("");
   const [wifiPassword, setWifiPassword] = React.useState("");
   const [wifiEncryption, setWifiEncryption] = React.useState("WPA");
+  const [upiId, setUpiId] = React.useState("");
+  const [upiName, setUpiName] = React.useState("");
 
 
   // Customization State
@@ -136,10 +138,13 @@ export function QRCodeGenerator() {
       case 'wifi':
         if (!wifiSsid) return " ";
         return `WIFI:T:${wifiEncryption};S:${wifiSsid};P:${wifiPassword};;`;
+      case 'upi':
+        if (!upiId) return " ";
+        return `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiName)}`;
       default:
         return " ";
     }
-  }, [activeTab, textContent, emailAddress, emailSubject, emailBody, phoneNumber, wifiSsid, wifiPassword, wifiEncryption]);
+  }, [activeTab, textContent, emailAddress, emailSubject, emailBody, phoneNumber, wifiSsid, wifiPassword, wifiEncryption, upiId, upiName]);
 
   const qrKey = React.useMemo(() => {
     return [
@@ -189,6 +194,9 @@ export function QRCodeGenerator() {
         break;
       case 'wifi':
         setWifiSsid(aiSuggestion);
+        break;
+      case 'upi':
+        setUpiId(aiSuggestion);
         break;
       default:
         setActiveTab('text');
@@ -540,11 +548,12 @@ export function QRCodeGenerator() {
                 </AccordionTrigger>
                 <AccordionContent className="p-4 border-t">
                   <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                    <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+                    <TabsList className="grid w-full grid-cols-3 md:grid-cols-5">
                       <TabsTrigger value="text"><Link/>Text/URL</TabsTrigger>
                       <TabsTrigger value="email"><Mail/>Email</TabsTrigger>
                       <TabsTrigger value="phone"><Phone/>Phone</TabsTrigger>
                       <TabsTrigger value="wifi"><Wifi/>Wi-Fi</TabsTrigger>
+                      <TabsTrigger value="upi"><CreditCard />UPI</TabsTrigger>
                     </TabsList>
                     
                     <TabsContent value="text" className="pt-4 space-y-4">
@@ -646,6 +655,17 @@ export function QRCodeGenerator() {
                                     </SelectContent>
                                 </Select>
                             </div>
+                        </div>
+                    </TabsContent>
+
+                    <TabsContent value="upi" className="pt-4 space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="upi-id">UPI ID</Label>
+                            <Input id="upi-id" placeholder="e.g., username@bank" value={upiId} onChange={(e) => setUpiId(e.target.value)} />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="upi-name">Payee Name</Label>
+                            <Input id="upi-name" placeholder="e.g., John Doe" value={upiName} onChange={(e) => setUpiName(e.target.value)} />
                         </div>
                     </TabsContent>
                   </Tabs>
